@@ -1,0 +1,18 @@
+{
+  "name": "Evergreen Visitor Book",
+  "short_name": "Visitor Book",
+  "description": "Exhibition visitor registration system",
+  "start_url": "./pwa-visitor-book-landscape-fixed (1).html",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#2563eb",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
