@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, orientation=landscape">
@@ -8,15 +9,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Visitor Book">
     <meta name="description" content="Exhibition visitor registration system">
-    
+
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232563eb' width='100' height='100'/><text x='50' y='50' font-size='60' fill='white' text-anchor='middle' dominant-baseline='middle'>📚</text></svg>">
-    
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232563eb' width='100' height='100'/><text x='50' y='50' font-size='60' fill='white' text-anchor='middle' dominant-baseline='middle'>📚</text></svg>">
+
     <title>Visitor Book</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    
+
     <style>
         * {
             -webkit-user-select: none;
@@ -25,13 +27,16 @@
             padding: 0;
             box-sizing: border-box;
         }
-        
-        input, select, textarea {
+
+        input,
+        select,
+        textarea {
             -webkit-user-select: text;
             user-select: text;
         }
-        
-        html, body {
+
+        html,
+        body {
             width: 100vw;
             height: 100vh;
             margin: 0;
@@ -39,7 +44,7 @@
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        
+
         /* FORCE LANDSCAPE */
         @media (orientation: portrait) {
             html {
@@ -49,7 +54,7 @@
                 transform-origin: 0 0;
             }
         }
-        
+
         body {
             background: #f3f4f6;
             display: grid;
@@ -57,44 +62,57 @@
             height: 100vh;
             width: 100vw;
         }
-        
+
         /* TABLET SIZES - LANDSCAPE OPTIMIZED */
         @media (min-width: 768px) and (orientation: landscape) {
-            input, select, textarea {
+
+            input,
+            select,
+            textarea {
                 font-size: 18px !important;
                 padding: 16px 18px !important;
                 border-radius: 10px !important;
             }
+
             .form-label {
                 font-size: 20px;
                 font-weight: 700;
                 margin-bottom: 8px;
             }
+
             .btn-primary {
                 padding: 16px 28px;
                 font-size: 20px;
                 min-height: 56px;
                 min-width: 56px;
             }
-            body { font-size: 17px; }
+
+            body {
+                font-size: 17px;
+            }
         }
-        
+
         /* MOBILE - PORTRAIT ALLOWED */
         @media (max-width: 767px) {
-            input, select, textarea {
+
+            input,
+            select,
+            textarea {
                 font-size: 16px !important;
                 padding: 14px 16px !important;
             }
+
             .form-label {
                 font-size: 18px;
             }
+
             .btn-primary {
                 padding: 14px 24px;
                 font-size: 18px;
                 min-height: 52px;
             }
         }
-        
+
         /* FORM GRID - ALWAYS 2 COLUMN ON TABLET */
         @media (min-width: 768px) {
             .form-grid {
@@ -103,7 +121,7 @@
                 gap: 24px;
             }
         }
-        
+
         @media (max-width: 767px) {
             .form-grid {
                 display: grid;
@@ -111,8 +129,9 @@
                 gap: 16px;
             }
         }
-        
-        button, input[type="submit"] {
+
+        button,
+        input[type="submit"] {
             min-height: 48px;
             min-width: 48px;
             border-radius: 8px;
@@ -120,7 +139,7 @@
             border: none;
             cursor: pointer;
         }
-        
+
         .form-field input,
         .form-field select,
         .form-field textarea {
@@ -129,7 +148,7 @@
             border-radius: 8px;
             display: block;
         }
-        
+
         .form-field input:focus,
         .form-field select:focus,
         .form-field textarea:focus {
@@ -137,100 +156,117 @@
             border-color: #2563eb;
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
         }
-        
+
         .scrollable {
             overflow-y: auto;
             overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
         }
-        
+
         header {
             flex-shrink: 0;
         }
-        
+
         main {
             flex: 1;
             overflow-y: auto;
             overflow-x: hidden;
         }
-        
+
         footer {
             flex-shrink: 0;
         }
-        
+
         .toast {
             animation: slideIn 0.3s ease-out;
         }
-        
+
         @keyframes slideIn {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
-        
-        .status-online { background-color: #10b981; }
-        .status-offline { background-color: #ef4444; }
-        
+
+        .status-online {
+            background-color: #10b981;
+        }
+
+        .status-offline {
+            background-color: #ef4444;
+        }
+
         /* LANDSCAPE HEADER */
         @media (orientation: landscape) {
             header {
                 padding: 12px 16px;
             }
+
             .header-content {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 16px;
             }
+
             .header-title h1 {
                 font-size: 28px;
                 font-weight: bold;
             }
+
             .header-title p {
                 font-size: 14px;
                 opacity: 0.9;
             }
+
             .header-buttons {
                 display: flex;
                 gap: 8px;
             }
+
             .header-buttons button {
                 padding: 10px 16px;
                 font-size: 14px;
             }
         }
-        
+
         /* FORM CONTAINER */
         .form-container {
             max-width: 100%;
             padding: 16px;
         }
-        
+
         @media (min-width: 1024px) {
             .form-container {
                 padding: 20px;
             }
         }
-        
+
         .form-box {
             background: white;
             border-radius: 12px;
             padding: 20px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
-        
+
         @media (min-width: 1024px) {
             .form-box {
                 padding: 28px;
             }
         }
-        
+
         .form-box h2 {
             font-size: 24px;
             font-weight: bold;
             margin-bottom: 20px;
             color: #111827;
         }
-        
+
         @media (min-width: 1024px) {
             .form-box h2 {
                 font-size: 32px;
@@ -239,31 +275,37 @@
         }
     </style>
 </head>
+
 <body class="bg-gray-100">
     <!-- Exhibition Setup Page -->
-    <div id="exhibitionPage" class="fixed inset-0 bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4 z-50">
+    <div id="exhibitionPage"
+        class="fixed inset-0 bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4 z-50">
         <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
             <h1 class="text-4xl font-bold text-gray-900 mb-2 text-center">📚 Evergreen</h1>
             <p class="text-gray-600 text-center mb-10">Visitor Book</p>
-            
+
             <form id="exhibitionForm" onsubmit="startExhibition(event)" class="space-y-6">
                 <div class="form-field">
                     <label class="block text-sm font-semibold text-gray-700 mb-2">Exhibition Name *</label>
-                    <input type="text" id="exhibitionName" required placeholder="Enter name" class="border border-gray-300">
+                    <input type="text" id="exhibitionName" required placeholder="Enter name"
+                        class="border border-gray-300">
                 </div>
                 <div class="form-field">
                     <label class="block text-sm font-semibold text-gray-700 mb-2">Year *</label>
-                    <input type="number" id="exhibitionYear" required placeholder="2024" min="2020" max="2099" class="border border-gray-300">
+                    <input type="number" id="exhibitionYear" required placeholder="2024" min="2020" max="2099"
+                        class="border border-gray-300">
                 </div>
                 <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Start</button>
             </form>
-            
+
             <div class="mt-6 pt-6 border-t">
-                <button onclick="openHandlerModal()" class="w-full px-6 py-3 bg-gray-100 text-gray-900 hover:bg-gray-200 rounded-lg font-bold">⚙️ Handlers</button>
+                <button onclick="openHandlerModal()"
+                    class="w-full px-6 py-3 bg-gray-100 text-gray-900 hover:bg-gray-200 rounded-lg font-bold">⚙️
+                    Handlers</button>
             </div>
         </div>
     </div>
-    
+
     <!-- Main App Header -->
     <header class="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg hidden" id="mainHeader">
         <div class="header-content">
@@ -271,54 +313,64 @@
                 <h1 id="headerExhibition">Visitor Book</h1>
                 <p id="headerYear">2024</p>
             </div>
-            <div id="statusBadge" class="status-online px-3 py-1 rounded-full text-sm font-semibold text-white">🟢 Online</div>
+            <div id="statusBadge" class="status-online px-3 py-1 rounded-full text-sm font-semibold text-white">🟢
+                Online</div>
             <div class="header-buttons">
-                <button onclick="switchTab('form')" id="formTab" class="btn-primary bg-white text-blue-600 hover:bg-blue-50">➕ Add</button>
-                <button onclick="switchTab('list')" id="listTab" class="btn-primary bg-blue-500 text-white hover:bg-blue-600">👥 List</button>
-                <button onclick="switchTab('whatsapp')" id="whatsappTab" class="btn-primary bg-green-500 text-white hover:bg-green-600 hidden md:block">💬 WhatsApp</button>
-                <button onclick="exportCSV()" class="btn-primary bg-blue-500 text-white hover:bg-blue-600">⬇️ CSV</button>
-                <button onclick="goBackToExhibition()" class="btn-primary bg-white/20 hover:bg-white/30 text-white">← Back</button>
+                <button onclick="switchTab('form')" id="formTab"
+                    class="btn-primary bg-white text-blue-600 hover:bg-blue-50">➕ Add</button>
+                <button onclick="switchTab('list')" id="listTab"
+                    class="btn-primary bg-blue-500 text-white hover:bg-blue-600">👥 List</button>
+                <button onclick="switchTab('whatsapp')" id="whatsappTab"
+                    class="btn-primary bg-green-500 text-white hover:bg-green-600 hidden md:block">💬 WhatsApp</button>
+                <button onclick="exportCSV()" class="btn-primary bg-blue-500 text-white hover:bg-blue-600">⬇️
+                    CSV</button>
+                <button onclick="goBackToExhibition()" class="btn-primary bg-white/20 hover:bg-white/30 text-white">←
+                    Back</button>
             </div>
         </div>
     </header>
-    
+
     <!-- Main Content -->
     <main class="overflow-y-auto">
         <!-- Form Tab -->
         <div id="formTab_content" class="form-container">
             <div class="form-box">
                 <h2>Register Visitor</h2>
-                
+
                 <form id="visitorForm" onsubmit="handleFormSubmit(event)" class="space-y-6">
                     <!-- Row 1 -->
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">📅 Date *</label>
-                            <input type="date" id="visitDate" readonly class="bg-gray-100 cursor-not-allowed border border-gray-300">
+                            <input type="date" id="visitDate" readonly
+                                class="bg-gray-100 cursor-not-allowed border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">👤 Name *</label>
-                            <input type="text" name="visitorName" required placeholder="Full name" class="border border-gray-300">
+                            <input type="text" name="visitorName" required placeholder="Full name"
+                                class="border border-gray-300">
                         </div>
                     </div>
-                    
+
                     <!-- Row 2 -->
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">🏢 Business *</label>
-                            <input type="text" name="businessName" required placeholder="Business" class="border border-gray-300">
+                            <input type="text" name="businessName" required placeholder="Business"
+                                class="border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">📍 Address</label>
                             <input type="text" name="address" placeholder="Address" class="border border-gray-300">
                         </div>
                     </div>
-                    
+
                     <!-- Row 3 -->
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">🗺️ State *</label>
-                            <select name="state" id="stateSelect" required onchange="updateCities()" class="border border-gray-300">
+                            <select name="state" id="stateSelect" required onchange="updateCities()"
+                                class="border border-gray-300">
                                 <option value="">Select State</option>
                             </select>
                         </div>
@@ -329,12 +381,13 @@
                             </select>
                         </div>
                     </div>
-                    
+
                     <!-- Row 4 -->
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">📱 Phone *</label>
-                            <input type="tel" name="phone" required pattern="\d{10}" placeholder="10 digits" class="border border-gray-300">
+                            <input type="tel" name="phone" required pattern="\d{10}" placeholder="10 digits"
+                                class="border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">👨‍💼 Handler *</label>
@@ -343,7 +396,7 @@
                             </select>
                         </div>
                     </div>
-                    
+
                     <!-- Row 5 -->
                     <div class="form-grid">
                         <div class="form-field">
@@ -357,32 +410,61 @@
                         </div>
                         <div class="form-field">
                             <label class="form-label">
-                                <button type="button" onclick="openHandlerModal()" class="text-blue-600 hover:text-blue-700 underline text-lg">+ Add Handler</button>
+                                <button type="button" onclick="openHandlerModal()"
+                                    class="text-blue-600 hover:text-blue-700 underline text-lg">+ Add Handler</button>
                             </label>
                         </div>
                     </div>
-                    
+
                     <!-- Discussion -->
                     <div class="form-field">
                         <div class="flex items-center justify-between mb-2">
                             <label class="form-label mb-0">💬 Discussion (200 words)</label>
-                            <button type="button" id="micBtn" onclick="toggleVoiceTyping()" class="p-2 bg-red-100 text-red-600 rounded-full hover:bg-red-200 transition-colors" title="Voice Typing">
+                            <button type="button" id="micBtn" onclick="toggleVoiceTyping()"
+                                style="width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:20px;transition:all 0.2s;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;"
+                                title="Voice Typing – Click to Start/Stop">
                                 🎙️
                             </button>
                         </div>
-                        <textarea id="discussionBox" name="discussion" maxlength="1000" placeholder="Notes..." rows="4" class="border border-gray-300"></textarea>
+
+                        <!-- Live voice preview bar -->
+                        <div id="voicePreviewBar"
+                            style="display:none;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border-radius:12px;padding:10px 14px;margin-bottom:8px;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <div id="waveAnim" style="display:flex;align-items:center;gap:3px;height:24px;">
+                                    <span class="wave-bar"
+                                        style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out infinite;"></span>
+                                    <span class="wave-bar"
+                                        style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.15s infinite;"></span>
+                                    <span class="wave-bar"
+                                        style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.3s infinite;"></span>
+                                    <span class="wave-bar"
+                                        style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.45s infinite;"></span>
+                                    <span class="wave-bar"
+                                        style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.6s infinite;"></span>
+                                </div>
+                                <span id="interimText"
+                                    style="color:#bfdbfe;font-size:14px;font-style:italic;flex:1;">Listening...</span>
+                            </div>
+                        </div>
+
+                        <textarea id="discussionBox" name="discussion" maxlength="1000"
+                            placeholder="Notes... या Mic 🎙️ दबाकर बोलें" rows="4"
+                            class="border border-gray-300"></textarea>
                         <p class="text-gray-600 mt-2 text-sm flex justify-between items-center">
-                            <span id="voiceStatus" class="text-red-500 font-bold hidden animate-pulse">🎤 Listening...</span>
+                            <span id="voiceHint" style="color:#6b7280;font-size:12px;">🎙️ Mic दबाएँ → बोलें → फिर Mic
+                                दबाएँ</span>
                             <span class="ml-auto"><span id="charCount">0</span>/200</span>
                         </p>
                     </div>
-                    
+
                     <!-- Submit -->
-                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-xl">✅ SAVE</button>
+                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-xl">✅
+                        SAVE</button>
                 </form>
             </div>
         </div>
-        
+
         <!-- List Tab -->
         <div id="listTab_content" class="hidden form-container">
             <div class="bg-white rounded-xl shadow-md overflow-hidden">
@@ -390,14 +472,17 @@
                     <h2 class="text-2xl font-bold text-gray-900">Visitors</h2>
                     <p class="text-gray-600 mt-2" id="visitorCount">Total: 0</p>
                 </div>
-                
+
                 <div class="p-4 border-b bg-gray-50 space-y-3">
-                    <input type="text" id="searchBox" placeholder="Search..." class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
+                    <input type="text" id="searchBox" placeholder="Search..."
+                        class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
                     <div class="form-grid">
-                        <select id="handlerFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg" onchange="filterVisitors()">
+                        <select id="handlerFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg"
+                            onchange="filterVisitors()">
                             <option value="">All Handlers</option>
                         </select>
-                        <select id="priorityFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg" onchange="filterVisitors()">
+                        <select id="priorityFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg"
+                            onchange="filterVisitors()">
                             <option value="">All Priority</option>
                             <option value="High">High</option>
                             <option value="Medium">Medium</option>
@@ -405,7 +490,7 @@
                         </select>
                     </div>
                 </div>
-                
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-200">
@@ -420,22 +505,27 @@
                             </tr>
                         </thead>
                         <tbody id="visitorTableBody">
-                            <tr><td colspan="7" class="px-4 py-6 text-center text-gray-600">No data</td></tr>
+                            <tr>
+                                <td colspan="7" class="px-4 py-6 text-center text-gray-600">No data</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
-        
+
         <!-- WhatsApp Tab -->
         <div id="whatsappTab_content" class="hidden form-container">
             <div class="bg-white rounded-xl shadow-md overflow-hidden p-6 max-w-3xl mx-auto">
                 <h2 class="text-2xl font-bold text-gray-900 mb-4">💬 Broadcast Welcome Messages</h2>
-                <p class="text-gray-600 mb-6">Send personalized WhatsApp messages to all visitors from <strong>Today</strong>.</p>
-                
+                <p class="text-gray-600 mb-6">Send personalized WhatsApp messages to all visitors from
+                    <strong>Today</strong>.
+                </p>
+
                 <div class="mb-6">
                     <label class="form-label">Message Template</label>
-                    <textarea id="waTemplate" rows="4" class="w-full border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
+                    <textarea id="waTemplate" rows="4"
+                        class="w-full border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
                     <p class="text-sm text-gray-500 mt-1">Use {Name} to insert the visitor's name.</p>
                 </div>
 
@@ -444,19 +534,24 @@
                         <h3 class="font-bold text-blue-900 text-lg">Today's Queue</h3>
                         <p class="text-blue-700" id="waQueueStatus">0 visitors found for today.</p>
                     </div>
-                    <button onclick="startWhatsAppQueue()" class="btn-primary bg-blue-600 text-white hover:bg-blue-700">Load Today's List</button>
+                    <button onclick="startWhatsAppQueue()"
+                        class="btn-primary bg-blue-600 text-white hover:bg-blue-700">Load Today's List</button>
                 </div>
 
                 <div id="waActionArea" class="hidden text-center py-6 border-t">
-                    <p class="text-lg font-bold mb-2">Sending to: <span id="waCurrentName" class="text-blue-600"></span></p>
+                    <p class="text-lg font-bold mb-2">Sending to: <span id="waCurrentName" class="text-blue-600"></span>
+                    </p>
                     <p class="text-gray-600 mb-6 font-mono" id="waCurrentPhone"></p>
-                    <button onclick="sendNextWhatsApp()" id="waSendBtn" class="btn-primary bg-green-500 text-white hover:bg-green-600 text-xl px-8 py-4 w-full md:w-auto">✅ Send Message <span id="waProgress"></span></button>
-                    <button onclick="skipWhatsApp()" class="mt-4 text-gray-500 hover:text-gray-700 underline block mx-auto">Skip this person</button>
+                    <button onclick="sendNextWhatsApp()" id="waSendBtn"
+                        class="btn-primary bg-green-500 text-white hover:bg-green-600 text-xl px-8 py-4 w-full md:w-auto">✅
+                        Send Message <span id="waProgress"></span></button>
+                    <button onclick="skipWhatsApp()"
+                        class="mt-4 text-gray-500 hover:text-gray-700 underline block mx-auto">Skip this person</button>
                 </div>
             </div>
         </div>
     </main>
-    
+
     <!-- Footer -->
     <footer class="bg-white border-t px-4 py-2 text-sm text-gray-600 hidden" id="mainFooter">
         <div class="flex items-center justify-between">
@@ -464,26 +559,29 @@
             <span id="syncCount">Pending: 0</span>
         </div>
     </footer>
-    
+
     <!-- Handler Modal -->
-    <div id="handlerModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50" onclick="if(event.target.id==='handlerModal') closeHandlerModal()">
+    <div id="handlerModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+        onclick="if(event.target.id==='handlerModal') closeHandlerModal()">
         <div class="bg-white rounded-xl shadow-2xl p-8 max-w-sm w-full">
             <h2 class="text-2xl font-bold text-gray-900 mb-6">Handlers</h2>
-            
+
             <form onsubmit="addHandler(event)" class="space-y-4 mb-6">
-                <input type="text" id="newHandlerName" placeholder="Handler name" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
+                <input type="text" id="newHandlerName" placeholder="Handler name" required
+                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
                 <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Add</button>
             </form>
-            
+
             <div class="space-y-2 max-h-64 overflow-y-auto mb-6">
                 <h3 class="font-bold text-gray-900">Current:</h3>
                 <div id="handlersList"></div>
             </div>
-            
-            <button onclick="closeHandlerModal()" class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
+
+            <button onclick="closeHandlerModal()"
+                class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
         </div>
     </div>
-    
+
     <!-- Toast -->
     <div id="toastContainer" class="fixed top-4 right-4 space-y-2 z-40"></div>
 
@@ -500,33 +598,44 @@
         // --- 2. FIREBASE CONFIG ---
         // USER_MUST_REPLACE_THESE_VALUES
         const firebaseConfig = {
-          apiKey: "AIzaSyDd_CU8TptMRBB1q67aC96_L8jn2LcM6Y0",
-          authDomain: "visitorbook-359ad.firebaseapp.com",
-          projectId: "visitorbook-359ad",
-          storageBucket: "visitorbook-359ad.firebasestorage.app",
-          messagingSenderId: "551947739901",
-          appId: "1:551947739901:web:d633e2aaaa8ea5da681494",
-          measurementId: "G-T9PKMWFRBH"
+            apiKey: "AIzaSyDd_CU8TptMRBB1q67aC96_L8jn2LcM6Y0",
+            authDomain: "visitorbook-359ad.firebaseapp.com",
+            projectId: "visitorbook-359ad",
+            storageBucket: "visitorbook-359ad.firebasestorage.app",
+            messagingSenderId: "551947739901",
+            appId: "1:551947739901:web:d633e2aaaa8ea5da681494",
+            measurementId: "G-T9PKMWFRBH"
         };
-        
+
         let db;
         if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-            firebase.initializeApp(firebaseConfig);
-            db = firebase.firestore();
-            
-            db.collection("visitors").get().then((querySnapshot) => {
-                if(!querySnapshot.empty) {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+
+                // ✅ REAL-TIME LISTENER — Har naye device par instantly sync hoga
+                db.collection("visitors").onSnapshot((querySnapshot) => {
                     let fbVisitors = [];
                     querySnapshot.forEach((doc) => { fbVisitors.push(doc.data()); });
-                    const existingIds = new Set(visitors.map(v => v.id));
-                    fbVisitors.forEach(fbv => {
-                        if(!existingIds.has(fbv.id)) { visitors.push(fbv); }
-                    });
+
+                    const fbIds = new Set(fbVisitors.map(v => v.id));
+                    const localOnly = visitors.filter(v => !fbIds.has(v.id));
+                    visitors = [...fbVisitors, ...localOnly];
+                    visitors.sort((a, b) => a.id - b.id);
+
                     localStorage.setItem('visitors', JSON.stringify(visitors));
-                    if(document.getElementById('syncCount')) document.getElementById('syncCount').textContent = 'Saved: ' + visitors.length;
-                    if(document.getElementById('listTab_content') && document.getElementById('listTab_content').style.display === 'block') filterVisitors();
-                }
-            }).catch(e => console.log("Firebase load error", e));
+
+                    const syncEl = document.getElementById('syncCount');
+                    if (syncEl) syncEl.textContent = 'Saved: ' + visitors.length;
+
+                    if (typeof filterVisitors === 'function') filterVisitors();
+
+                }, (error) => {
+                    console.error("Firebase real-time sync error:", error);
+                });
+            } catch (e) {
+                console.error("Firebase init error:", e);
+            }
         }
 
         const INDIA_DATA = {
@@ -604,7 +713,7 @@
 
         function registerServiceWorker() {
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js').catch(() => {});
+                navigator.serviceWorker.register('service-worker.js').catch(() => { });
             }
         }
 
@@ -722,7 +831,7 @@
             }
             const headers = ['Date', 'Name', 'Business Name', 'Address', 'State', 'City', 'Phone', 'Handler', 'Priority', 'Discussion', 'Exhibition Name', 'Year'];
             let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + "\n";
-            
+
             visitors.forEach(v => {
                 const row = [
                     v.date,
@@ -832,11 +941,11 @@
             document.getElementById('formTab_content').style.display = tab === 'form' ? 'block' : 'none';
             document.getElementById('listTab_content').style.display = tab === 'list' ? 'block' : 'none';
             document.getElementById('whatsappTab_content').style.display = tab === 'whatsapp' ? 'block' : 'none';
-            
+
             document.getElementById('formTab').className = tab === 'form' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600';
             document.getElementById('listTab').className = tab === 'list' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600';
             document.getElementById('whatsappTab').className = tab === 'whatsapp' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50 hidden md:block' : 'btn-primary bg-green-500 text-white hover:bg-green-600 hidden md:block';
-            
+
             if (tab === 'list') filterVisitors();
         }
 
@@ -878,11 +987,11 @@
 
         function sendNextWhatsApp() {
             if (waCurrentIndex >= waQueue.length) return;
-            
+
             const visitor = waQueue[waCurrentIndex];
             const template = document.getElementById('waTemplate').value;
             const msg = template.replace(/{Name}/g, visitor.visitorName || 'Guest');
-            
+
             let phone = visitor.phone.replace(/\D/g, '');
             if (phone.length === 10) phone = '91' + phone;
 
@@ -912,83 +1021,112 @@
             setTimeout(() => toast.remove(), 3000);
         }
 
-        // --- Voice Typing (Speech-to-Text) ---
+        // --- Voice Typing (Enhanced Speech-to-Text) ---
         let recognition = null;
         let isRecording = false;
+        let savedText = '';
+        let shouldRestart = false;
+
+        (function () {
+            const s = document.createElement('style');
+            s.textContent = `
+                @keyframes wave {
+                    0%,100%{height:6px} 50%{height:22px}
+                }
+                #micBtn.recording {
+                    background: #dc2626 !important;
+                    color: #fff !important;
+                    box-shadow: 0 0 0 4px rgba(220,38,38,0.3);
+                    animation: micPulse 1s ease-in-out infinite;
+                }
+                @keyframes micPulse {
+                    0%,100%{box-shadow:0 0 0 4px rgba(220,38,38,0.3);}
+                    50%{box-shadow:0 0 0 10px rgba(220,38,38,0.1);}
+                }
+            `;
+            document.head.appendChild(s);
+        })();
 
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            recognition = new SpeechRecognition();
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SR();
             recognition.continuous = true;
             recognition.interimResults = true;
-            recognition.lang = 'en-IN'; // English (India) - will also recognize Hindi/Hinglish relatively well
+            recognition.maxAlternatives = 1;
+            recognition.lang = 'hi-IN';
 
-            recognition.onstart = function() {
+            recognition.onstart = function () {
                 isRecording = true;
-                document.getElementById('micBtn').classList.remove('bg-red-100', 'text-red-600');
-                document.getElementById('micBtn').classList.add('bg-red-500', 'text-white', 'animate-pulse');
-                document.getElementById('voiceStatus').classList.remove('hidden');
-                showToast("Voice typing started. Speak now!", "info");
+                savedText = document.getElementById('discussionBox').value;
+                const btn = document.getElementById('micBtn');
+                btn.textContent = '⏹️';
+                btn.classList.add('recording');
+                document.getElementById('voicePreviewBar').style.display = 'block';
+                document.getElementById('interimText').textContent = 'Listening...';
+                document.getElementById('voiceHint').textContent = '⏹️ Mic फिर दबाएं → Recording रुकेगी';
             };
 
-            recognition.onresult = function(event) {
+            recognition.onresult = function (event) {
+                let interimTranscript = '';
                 let finalTranscript = '';
-                
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    if (event.results[i].isFinal) {
-                        finalTranscript += event.results[i][0].transcript + ' ';
-                    }
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const t = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) { finalTranscript += t + ' '; }
+                    else { interimTranscript += t; }
                 }
-                
-                const box = document.getElementById('discussionBox');
+                if (interimTranscript) {
+                    document.getElementById('interimText').textContent = '💬 ' + interimTranscript;
+                }
                 if (finalTranscript) {
-                    box.value += (box.value.length > 0 && !box.value.endsWith(' ') ? ' ' : '') + finalTranscript;
-                    // Trigger input event to update char count
+                    savedText += (savedText.length > 0 && !savedText.endsWith(' ') ? ' ' : '') + finalTranscript;
+                    const box = document.getElementById('discussionBox');
+                    box.value = savedText;
                     box.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.getElementById('interimText').textContent = 'Listening...';
                 }
             };
 
-            recognition.onerror = function(event) {
-                console.error("Speech recognition error", event.error);
-                if (event.error !== 'no-speech') {
-                    showToast("Microphone error: " + event.error, "error");
-                }
-                stopVoiceTyping();
+            recognition.onerror = function (event) {
+                if (event.error === 'no-speech') return;
+                showToast('Mic error: ' + event.error, 'error');
+                forceStopVoice();
             };
 
-            recognition.onend = function() {
-                if (isRecording) stopVoiceTyping();
+            recognition.onend = function () {
+                if (shouldRestart && isRecording) {
+                    try { recognition.start(); } catch (e) { }
+                } else { forceStopVoice(); }
             };
         }
 
         function toggleVoiceTyping() {
             if (!recognition) {
-                showToast("Voice typing is not supported in this browser.", "warning");
+                showToast('Voice typing not supported. Use Chrome.', 'warning');
                 return;
             }
             if (isRecording) {
-                stopVoiceTyping();
+                shouldRestart = false;
+                forceStopVoice();
             } else {
-                try {
-                    recognition.start();
-                } catch(e) {
-                    console.error(e);
-                }
+                shouldRestart = true;
+                savedText = document.getElementById('discussionBox').value;
+                try { recognition.start(); } catch (e) { console.error(e); }
             }
         }
 
-        function stopVoiceTyping() {
-            if (recognition && isRecording) {
-                try { recognition.stop(); } catch(e) {}
-                isRecording = false;
-                const micBtn = document.getElementById('micBtn');
-                if(micBtn) {
-                    micBtn.classList.add('bg-red-100', 'text-red-600');
-                    micBtn.classList.remove('bg-red-500', 'text-white', 'animate-pulse');
-                }
-                const voiceStatus = document.getElementById('voiceStatus');
-                if(voiceStatus) voiceStatus.classList.add('hidden');
+        function forceStopVoice() {
+            shouldRestart = false;
+            isRecording = false;
+            try { recognition.stop(); } catch (e) { }
+            const btn = document.getElementById('micBtn');
+            if (btn) {
+                btn.textContent = '🎙️';
+                btn.classList.remove('recording');
+                btn.style.background = '#fee2e2';
+                btn.style.color = '#dc2626';
             }
+            document.getElementById('voicePreviewBar').style.display = 'none';
+            document.getElementById('voiceHint').textContent = '🎙️ Mic दबाएं → बोलें → फिर Mic दबाएं';
         }
 
         document.addEventListener('input', (e) => {
@@ -999,4 +1137,5 @@
         });
     </script>
 </body>
+
 </html>
