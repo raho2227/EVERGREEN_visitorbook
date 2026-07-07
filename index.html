@@ -366,13 +366,32 @@
                     <div class="form-field">
                         <div class="flex items-center justify-between mb-2">
                             <label class="form-label mb-0">💬 Discussion (200 words)</label>
-                            <button type="button" id="micBtn" onclick="toggleVoiceTyping()" class="p-2 bg-red-100 text-red-600 rounded-full hover:bg-red-200 transition-colors" title="Voice Typing">
+                            <button type="button" id="micBtn" onclick="toggleVoiceTyping()" 
+                                style="width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:20px;transition:all 0.2s;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;" 
+                                title="Voice Typing – Click to Start/Stop">
                                 🎙️
                             </button>
                         </div>
-                        <textarea id="discussionBox" name="discussion" maxlength="1000" placeholder="Notes..." rows="4" class="border border-gray-300"></textarea>
+
+                        <!-- Live voice preview bar -->
+                        <div id="voicePreviewBar" style="display:none;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border-radius:12px;padding:10px 14px;margin-bottom:8px;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <!-- Animated sound-wave bars -->
+                                <div id="waveAnim" style="display:flex;align-items:center;gap:3px;height:24px;">
+                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out infinite;"></span>
+                                    <span class="wave-bar" style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.15s infinite;"></span>
+                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.3s infinite;"></span>
+                                    <span class="wave-bar" style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.45s infinite;"></span>
+                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.6s infinite;"></span>
+                                </div>
+                                <!-- Live interim text -->
+                                <span id="interimText" style="color:#bfdbfe;font-size:14px;font-style:italic;flex:1;">Listening...</span>
+                            </div>
+                        </div>
+
+                        <textarea id="discussionBox" name="discussion" maxlength="1000" placeholder="Notes... या Mic 🎙️ दबाकर बोलें" rows="4" class="border border-gray-300"></textarea>
                         <p class="text-gray-600 mt-2 text-sm flex justify-between items-center">
-                            <span id="voiceStatus" class="text-red-500 font-bold hidden animate-pulse">🎤 Listening...</span>
+                            <span id="voiceHint" style="color:#6b7280;font-size:12px;">🎙️ Mic दबाएँ → बोलें → फिर Mic दबाएँ</span>
                             <span class="ml-auto"><span id="charCount">0</span>/200</span>
                         </p>
                     </div>
@@ -511,22 +530,37 @@
         
         let db;
         if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-            firebase.initializeApp(firebaseConfig);
-            db = firebase.firestore();
-            
-            db.collection("visitors").get().then((querySnapshot) => {
-                if(!querySnapshot.empty) {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+
+                // ✅ REAL-TIME LISTENER — Har naye device par instantly sync hoga
+                db.collection("visitors").onSnapshot((querySnapshot) => {
                     let fbVisitors = [];
                     querySnapshot.forEach((doc) => { fbVisitors.push(doc.data()); });
-                    const existingIds = new Set(visitors.map(v => v.id));
-                    fbVisitors.forEach(fbv => {
-                        if(!existingIds.has(fbv.id)) { visitors.push(fbv); }
-                    });
+
+                    // Firestore ka data ground truth manein
+                    // Sirf wo local entries rakho jinhe Firestore me add nahi kiya gaya
+                    const fbIds = new Set(fbVisitors.map(v => v.id));
+                    const localOnly = visitors.filter(v => !fbIds.has(v.id));
+                    visitors = [...fbVisitors, ...localOnly];
+                    // Id ke hisaab se sort karein (sabse pehle entry pehle)
+                    visitors.sort((a, b) => a.id - b.id);
+
                     localStorage.setItem('visitors', JSON.stringify(visitors));
-                    if(document.getElementById('syncCount')) document.getElementById('syncCount').textContent = 'Saved: ' + visitors.length;
-                    if(document.getElementById('listTab_content') && document.getElementById('listTab_content').style.display === 'block') filterVisitors();
-                }
-            }).catch(e => console.log("Firebase load error", e));
+
+                    const syncEl = document.getElementById('syncCount');
+                    if (syncEl) syncEl.textContent = 'Saved: ' + visitors.length;
+
+                    // List tab hamesha update karo
+                    if (typeof filterVisitors === 'function') filterVisitors();
+
+                }, (error) => {
+                    console.error("Firebase real-time sync error:", error);
+                });
+            } catch(e) {
+                console.error("Firebase init error:", e);
+            }
         }
 
         const INDIA_DATA = {
@@ -912,83 +946,133 @@
             setTimeout(() => toast.remove(), 3000);
         }
 
-        // --- Voice Typing (Speech-to-Text) ---
+        // --- Voice Typing (Enhanced Speech-to-Text) ---
         let recognition = null;
         let isRecording = false;
+        let savedText = '';        // confirmed (final) text
+        let shouldRestart = false; // manual stop vs natural end
+
+        // Add wave animation CSS
+        (function(){
+            const s = document.createElement('style');
+            s.textContent = `
+                @keyframes wave {
+                    0%,100%{height:6px} 50%{height:22px}
+                }
+                #micBtn.recording {
+                    background: #dc2626 !important;
+                    color: #fff !important;
+                    box-shadow: 0 0 0 4px rgba(220,38,38,0.3);
+                    animation: micPulse 1s ease-in-out infinite;
+                }
+                @keyframes micPulse {
+                    0%,100%{box-shadow:0 0 0 4px rgba(220,38,38,0.3);}
+                    50%{box-shadow:0 0 0 10px rgba(220,38,38,0.1);}
+                }
+            `;
+            document.head.appendChild(s);
+        })();
 
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            recognition = new SpeechRecognition();
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SR();
             recognition.continuous = true;
-            recognition.interimResults = true;
-            recognition.lang = 'en-IN'; // English (India) - will also recognize Hindi/Hinglish relatively well
+            recognition.interimResults = true;  // show text AS YOU SPEAK
+            recognition.maxAlternatives = 1;
+            recognition.lang = 'hi-IN';         // Hindi primary – also handles English/Hinglish
 
             recognition.onstart = function() {
                 isRecording = true;
-                document.getElementById('micBtn').classList.remove('bg-red-100', 'text-red-600');
-                document.getElementById('micBtn').classList.add('bg-red-500', 'text-white', 'animate-pulse');
-                document.getElementById('voiceStatus').classList.remove('hidden');
-                showToast("Voice typing started. Speak now!", "info");
+                savedText = document.getElementById('discussionBox').value;
+                // UI → recording state
+                const btn = document.getElementById('micBtn');
+                btn.textContent = '⏹️';
+                btn.classList.add('recording');
+                document.getElementById('voicePreviewBar').style.display = 'block';
+                document.getElementById('interimText').textContent = 'Listening...';
+                document.getElementById('voiceHint').textContent = '⏹️ Mic फिर दबाएँ → Recording रुकेगी';
             };
 
             recognition.onresult = function(event) {
-                let finalTranscript = '';
-                
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                let interimTranscript = '';
+                let finalTranscript  = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const t = event.results[i][0].transcript;
                     if (event.results[i].isFinal) {
-                        finalTranscript += event.results[i][0].transcript + ' ';
+                        finalTranscript += t + ' ';
+                    } else {
+                        interimTranscript += t;
                     }
                 }
-                
-                const box = document.getElementById('discussionBox');
+
+                // Update interim preview live
+                if (interimTranscript) {
+                    document.getElementById('interimText').textContent = '💬 ' + interimTranscript;
+                }
+
+                // Append finalised words into textarea
                 if (finalTranscript) {
-                    box.value += (box.value.length > 0 && !box.value.endsWith(' ') ? ' ' : '') + finalTranscript;
-                    // Trigger input event to update char count
+                    savedText += (savedText.length > 0 && !savedText.endsWith(' ') ? ' ' : '') + finalTranscript;
+                    const box = document.getElementById('discussionBox');
+                    box.value = savedText;
                     box.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.getElementById('interimText').textContent = 'Listening...';
                 }
             };
 
             recognition.onerror = function(event) {
-                console.error("Speech recognition error", event.error);
-                if (event.error !== 'no-speech') {
-                    showToast("Microphone error: " + event.error, "error");
+                console.error('Speech error', event.error);
+                if (event.error === 'no-speech') return; // ignore silence
+                if (event.error === 'network') {
+                    showToast('Network error – check internet & retry.', 'error');
+                } else {
+                    showToast('Mic error: ' + event.error, 'error');
                 }
-                stopVoiceTyping();
+                forceStopVoice();
             };
 
+            // Auto-restart so it doesn't cut off (Chrome stops after ~60s)
             recognition.onend = function() {
-                if (isRecording) stopVoiceTyping();
+                if (shouldRestart && isRecording) {
+                    try { recognition.start(); } catch(e) {}
+                } else {
+                    forceStopVoice();
+                }
             };
         }
 
         function toggleVoiceTyping() {
             if (!recognition) {
-                showToast("Voice typing is not supported in this browser.", "warning");
+                showToast('Voice typing is not supported in this browser. Use Chrome.', 'warning');
                 return;
             }
             if (isRecording) {
-                stopVoiceTyping();
+                // User clicked STOP
+                shouldRestart = false;
+                forceStopVoice();
             } else {
-                try {
-                    recognition.start();
-                } catch(e) {
-                    console.error(e);
-                }
+                // User clicked START
+                shouldRestart = true;
+                savedText = document.getElementById('discussionBox').value;
+                try { recognition.start(); } catch(e) { console.error(e); }
             }
         }
 
-        function stopVoiceTyping() {
-            if (recognition && isRecording) {
-                try { recognition.stop(); } catch(e) {}
-                isRecording = false;
-                const micBtn = document.getElementById('micBtn');
-                if(micBtn) {
-                    micBtn.classList.add('bg-red-100', 'text-red-600');
-                    micBtn.classList.remove('bg-red-500', 'text-white', 'animate-pulse');
-                }
-                const voiceStatus = document.getElementById('voiceStatus');
-                if(voiceStatus) voiceStatus.classList.add('hidden');
+        function forceStopVoice() {
+            shouldRestart = false;
+            isRecording = false;
+            try { recognition.stop(); } catch(e) {}
+            // Restore UI
+            const btn = document.getElementById('micBtn');
+            if (btn) {
+                btn.textContent = '🎙️';
+                btn.classList.remove('recording');
+                btn.style.background = '#fee2e2';
+                btn.style.color = '#dc2626';
             }
+            document.getElementById('voicePreviewBar').style.display = 'none';
+            document.getElementById('voiceHint').textContent = '🎙️ Mic दबाएँ → बोलें → फिर Mic दबाएँ';
         }
 
         document.addEventListener('input', (e) => {
