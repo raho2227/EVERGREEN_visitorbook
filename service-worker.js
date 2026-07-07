@@ -1,7 +1,8 @@
-const CACHE_NAME = 'visitor-book-v1';
+const CACHE_NAME = 'visitor-book-v2';
 
 // URLs to cache for offline use
 const urlsToCache = [
+  './index.html',
   './pwa-visitor-book-landscape-fixed (1).html',
   './manifest.json',
   './icon.svg',
@@ -16,6 +17,7 @@ self.addEventListener('install', event => {
         console.log('Opened cache');
         return cache.addAll(urlsToCache);
       })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -70,6 +72,6 @@ self.addEventListener('activate', event => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });

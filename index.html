@@ -2,416 +2,285 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, orientation=landscape">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#2563eb">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Visitor Book">
     <meta name="description" content="Exhibition visitor registration system">
-    
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232563eb' width='100' height='100'/><text x='50' y='50' font-size='60' fill='white' text-anchor='middle' dominant-baseline='middle'>📚</text></svg>">
-    
     <title>Visitor Book</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    
     <style>
         * {
-            -webkit-user-select: none;
-            user-select: none;
-            margin: 0;
-            padding: 0;
             box-sizing: border-box;
         }
-        
-        input, select, textarea {
-            -webkit-user-select: text;
-            user-select: text;
-        }
-        
+
         html, body {
-            width: 100vw;
-            height: 100vh;
             margin: 0;
-            padding: 0;
-            overflow: hidden;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        
-        /* FORCE LANDSCAPE */
-        @media (orientation: portrait) {
-            html {
-                width: 100vh;
-                height: 100vw;
-                transform: rotate(90deg);
-                transform-origin: 0 0;
-            }
-        }
-        
-        body {
+            min-height: 100%;
+            font-family: "Segoe UI", sans-serif;
             background: #f3f4f6;
+        }
+
+        body {
             display: grid;
             grid-template-rows: auto 1fr auto;
-            height: 100vh;
-            width: 100vw;
+            min-height: 100vh;
         }
-        
-        /* TABLET SIZES - LANDSCAPE OPTIMIZED */
-        @media (min-width: 768px) and (orientation: landscape) {
-            input, select, textarea {
-                font-size: 18px !important;
-                padding: 16px 18px !important;
-                border-radius: 10px !important;
-            }
-            .form-label {
-                font-size: 20px;
-                font-weight: 700;
-                margin-bottom: 8px;
-            }
-            .btn-primary {
-                padding: 16px 28px;
-                font-size: 20px;
-                min-height: 56px;
-                min-width: 56px;
-            }
-            body { font-size: 17px; }
+
+        input, select, textarea {
+            width: 100%;
         }
-        
-        /* MOBILE - PORTRAIT ALLOWED */
-        @media (max-width: 767px) {
-            input, select, textarea {
-                font-size: 16px !important;
-                padding: 14px 16px !important;
-            }
-            .form-label {
-                font-size: 18px;
-            }
-            .btn-primary {
-                padding: 14px 24px;
-                font-size: 18px;
-                min-height: 52px;
-            }
-        }
-        
-        /* FORM GRID - ALWAYS 2 COLUMN ON TABLET */
-        @media (min-width: 768px) {
-            .form-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 24px;
-            }
-        }
-        
-        @media (max-width: 767px) {
-            .form-grid {
-                display: grid;
-                grid-template-columns: 1fr;
-                gap: 16px;
-            }
-        }
-        
-        button, input[type="submit"] {
+
+        .btn-primary {
             min-height: 48px;
             min-width: 48px;
-            border-radius: 8px;
-            font-weight: 600;
+            border-radius: 10px;
+            font-weight: 700;
             border: none;
             cursor: pointer;
         }
-        
+
         .form-field input,
         .form-field select,
         .form-field textarea {
             width: 100%;
             border: 2px solid #d1d5db;
-            border-radius: 8px;
+            border-radius: 10px;
+            padding: 14px 16px;
             display: block;
         }
-        
+
         .form-field input:focus,
         .form-field select:focus,
         .form-field textarea:focus {
             outline: none;
             border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
         }
-        
-        .scrollable {
-            overflow-y: auto;
-            overflow-x: hidden;
-            -webkit-overflow-scrolling: touch;
+
+        .form-label {
+            display: block;
+            font-size: 15px;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 8px;
         }
-        
-        header {
-            flex-shrink: 0;
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 16px;
         }
-        
-        main {
-            flex: 1;
-            overflow-y: auto;
-            overflow-x: hidden;
-        }
-        
-        footer {
-            flex-shrink: 0;
-        }
-        
+
         .toast {
-            animation: slideIn 0.3s ease-out;
+            animation: slideIn 0.25s ease-out;
         }
-        
+
         @keyframes slideIn {
-            from { opacity: 0; transform: translateY(-20px); }
+            from { opacity: 0; transform: translateY(-10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        
-        .status-online { background-color: #10b981; }
-        .status-offline { background-color: #ef4444; }
-        
-        /* LANDSCAPE HEADER */
-        @media (orientation: landscape) {
-            header {
-                padding: 12px 16px;
-            }
-            .header-content {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 16px;
-            }
-            .header-title h1 {
-                font-size: 28px;
-                font-weight: bold;
-            }
-            .header-title p {
-                font-size: 14px;
-                opacity: 0.9;
-            }
-            .header-buttons {
-                display: flex;
-                gap: 8px;
-            }
-            .header-buttons button {
-                padding: 10px 16px;
-                font-size: 14px;
-            }
+
+        @keyframes wave {
+            0%, 100% { height: 6px; }
+            50% { height: 22px; }
         }
-        
-        /* FORM CONTAINER */
-        .form-container {
-            max-width: 100%;
-            padding: 16px;
+
+        @keyframes micPulse {
+            0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28); }
+            50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0.12); }
         }
-        
-        @media (min-width: 1024px) {
-            .form-container {
-                padding: 20px;
-            }
-        }
-        
-        .form-box {
-            background: white;
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        }
-        
-        @media (min-width: 1024px) {
-            .form-box {
-                padding: 28px;
-            }
-        }
-        
-        .form-box h2 {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 20px;
-            color: #111827;
-        }
-        
-        @media (min-width: 1024px) {
-            .form-box h2 {
-                font-size: 32px;
-                margin-bottom: 24px;
-            }
+
+        .recording {
+            background: #dc2626 !important;
+            color: #fff !important;
+            animation: micPulse 1s ease-in-out infinite;
         }
     </style>
 </head>
-<body class="bg-gray-100">
-    <!-- Exhibition Setup Page -->
-    <div id="exhibitionPage" class="fixed inset-0 bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
-            <h1 class="text-4xl font-bold text-gray-900 mb-2 text-center">📚 Evergreen</h1>
-            <p class="text-gray-600 text-center mb-10">Visitor Book</p>
-            
-            <form id="exhibitionForm" onsubmit="startExhibition(event)" class="space-y-6">
-                <div class="form-field">
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Exhibition Name *</label>
-                    <input type="text" id="exhibitionName" required placeholder="Enter name" class="border border-gray-300">
+<body>
+    <div id="exhibitionPage" class="min-h-screen bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 p-4 md:p-8">
+        <div class="max-w-7xl mx-auto grid gap-6 lg:grid-cols-[420px,1fr]">
+            <div class="bg-white rounded-3xl shadow-2xl p-6 md:p-8">
+                <h1 class="text-4xl font-black text-gray-900 mb-2">Evergreen</h1>
+                <p class="text-gray-600 mb-8">Create ya open kisi bhi year ka visitor book. Jo book ek device par banegi, woh sab devices par real time dikh jayegi.</p>
+
+                <form id="exhibitionForm" onsubmit="startExhibition(event)" class="space-y-5">
+                    <div class="form-field">
+                        <label class="form-label">State / Exhibition Name *</label>
+                        <input type="text" id="exhibitionName" required placeholder="Delhi" class="border border-gray-300">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Year *</label>
+                        <input type="number" id="exhibitionYear" required placeholder="2025" min="2020" max="2099" class="border border-gray-300">
+                    </div>
+                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Open Visitor Book</button>
+                </form>
+
+                <div class="mt-6 pt-6 border-t">
+                    <button onclick="openHandlerModal()" class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Handlers</button>
                 </div>
-                <div class="form-field">
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Year *</label>
-                    <input type="number" id="exhibitionYear" required placeholder="2024" min="2020" max="2099" class="border border-gray-300">
+            </div>
+
+            <div class="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-6 md:p-8">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="text-3xl font-black text-gray-900">All Visitor Books</h2>
+                        <p class="text-gray-600">Delhi 2025 jaisi saari books yahan sab devices me dikhenगी. Card par click karke poora book kholo.</p>
+                    </div>
+                    <div class="text-sm font-semibold text-blue-700 bg-blue-50 px-4 py-2 rounded-full inline-flex items-center gap-2">
+                        <span id="bookSyncState">Live Sync Ready</span>
+                    </div>
                 </div>
-                <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Start</button>
-            </form>
-            
-            <div class="mt-6 pt-6 border-t">
-                <button onclick="openHandlerModal()" class="w-full px-6 py-3 bg-gray-100 text-gray-900 hover:bg-gray-200 rounded-lg font-bold">⚙️ Handlers</button>
+
+                <div id="bookList" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-6 text-center text-blue-700 font-semibold">Loading visitor books...</div>
+                </div>
             </div>
         </div>
     </div>
-    
-    <!-- Main App Header -->
-    <header class="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg hidden" id="mainHeader">
-        <div class="header-content">
-            <div class="header-title">
-                <h1 id="headerExhibition">Visitor Book</h1>
-                <p id="headerYear">2024</p>
+
+    <header class="bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow-lg hidden" id="mainHeader">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
+            <div>
+                <h1 id="headerExhibition" class="text-3xl font-black">Visitor Book</h1>
+                <p class="text-blue-100" id="headerYear">2025</p>
             </div>
-            <div id="statusBadge" class="status-online px-3 py-1 rounded-full text-sm font-semibold text-white">🟢 Online</div>
-            <div class="header-buttons">
-                <button onclick="switchTab('form')" id="formTab" class="btn-primary bg-white text-blue-600 hover:bg-blue-50">➕ Add</button>
-                <button onclick="switchTab('list')" id="listTab" class="btn-primary bg-blue-500 text-white hover:bg-blue-600">👥 List</button>
-                <button onclick="switchTab('whatsapp')" id="whatsappTab" class="btn-primary bg-green-500 text-white hover:bg-green-600 hidden md:block">💬 WhatsApp</button>
-                <button onclick="exportCSV()" class="btn-primary bg-blue-500 text-white hover:bg-blue-600">⬇️ CSV</button>
-                <button onclick="goBackToExhibition()" class="btn-primary bg-white/20 hover:bg-white/30 text-white">← Back</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <div id="statusBadge" class="px-3 py-2 rounded-full text-sm font-semibold bg-emerald-500 text-white">Online</div>
+                <button onclick="switchTab('form')" id="formTab" class="btn-primary bg-white text-blue-700 hover:bg-blue-50 px-4">Add</button>
+                <button onclick="switchTab('list')" id="listTab" class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">List</button>
+                <button onclick="switchTab('whatsapp')" id="whatsappTab" class="btn-primary bg-green-500 text-white hover:bg-green-600 px-4">WhatsApp</button>
+                <button onclick="exportCSV()" class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">CSV</button>
+                <button onclick="goBackToExhibition()" class="btn-primary bg-white/20 text-white hover:bg-white/30 px-4">Home</button>
             </div>
         </div>
     </header>
-    
-    <!-- Main Content -->
+
     <main class="overflow-y-auto">
-        <!-- Form Tab -->
-        <div id="formTab_content" class="form-container">
-            <div class="form-box">
-                <h2>Register Visitor</h2>
-                
+        <div id="formTab_content" class="max-w-7xl mx-auto p-4 md:p-6">
+            <div class="bg-white rounded-2xl shadow-md p-6 md:p-8">
+                <div class="flex items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-3xl font-black text-gray-900">Register Visitor</h2>
+                        <p class="text-gray-600">Current book: <span id="currentBookBadge" class="font-bold text-blue-700"></span></p>
+                    </div>
+                </div>
+
                 <form id="visitorForm" onsubmit="handleFormSubmit(event)" class="space-y-6">
-                    <!-- Row 1 -->
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">📅 Date *</label>
+                            <label class="form-label">Date *</label>
                             <input type="date" id="visitDate" readonly class="bg-gray-100 cursor-not-allowed border border-gray-300">
                         </div>
                         <div class="form-field">
-                            <label class="form-label">👤 Name *</label>
+                            <label class="form-label">Name *</label>
                             <input type="text" name="visitorName" required placeholder="Full name" class="border border-gray-300">
                         </div>
                     </div>
-                    
-                    <!-- Row 2 -->
+
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">🏢 Business *</label>
+                            <label class="form-label">Business *</label>
                             <input type="text" name="businessName" required placeholder="Business" class="border border-gray-300">
                         </div>
                         <div class="form-field">
-                            <label class="form-label">📍 Address</label>
+                            <label class="form-label">Address</label>
                             <input type="text" name="address" placeholder="Address" class="border border-gray-300">
                         </div>
                     </div>
-                    
-                    <!-- Row 3 -->
+
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">🗺️ State *</label>
-                            <select name="state" id="stateSelect" required onchange="updateCities()" class="border border-gray-300">
+                            <label class="form-label">State *</label>
+                            <select name="state" id="stateSelect" required onchange="updateCities('stateSelect','citySelect')" class="border border-gray-300">
                                 <option value="">Select State</option>
                             </select>
                         </div>
                         <div class="form-field">
-                            <label class="form-label">🏙️ City *</label>
+                            <label class="form-label">City *</label>
                             <select name="city" id="citySelect" required class="border border-gray-300">
                                 <option value="">Select State</option>
                             </select>
                         </div>
                     </div>
-                    
-                    <!-- Row 4 -->
+
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">📱 Phone *</label>
+                            <label class="form-label">Phone *</label>
                             <input type="tel" name="phone" required pattern="\d{10}" placeholder="10 digits" class="border border-gray-300">
                         </div>
                         <div class="form-field">
-                            <label class="form-label">👨‍💼 Handler *</label>
-                            <select name="handler" required id="handlerSelect" class="border border-gray-300">
+                            <label class="form-label">Handler *</label>
+                            <select name="handler" id="handlerSelect" required class="border border-gray-300">
                                 <option value="">Select</option>
                             </select>
                         </div>
                     </div>
-                    
-                    <!-- Row 5 -->
+
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">⭐ Priority</label>
+                            <label class="form-label">Priority</label>
                             <select name="priority" class="border border-gray-300">
                                 <option value="">Not Set</option>
-                                <option value="High">🔴 High</option>
-                                <option value="Medium">🟡 Medium</option>
-                                <option value="Low">🟢 Low</option>
+                                <option value="High">High</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Low">Low</option>
                             </select>
                         </div>
-                        <div class="form-field">
-                            <label class="form-label">
-                                <button type="button" onclick="openHandlerModal()" class="text-blue-600 hover:text-blue-700 underline text-lg">+ Add Handler</button>
-                            </label>
+                        <div class="form-field flex items-end">
+                            <button type="button" onclick="openHandlerModal()" class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Add Handler</button>
                         </div>
                     </div>
-                    
-                    <!-- Discussion -->
+
                     <div class="form-field">
                         <div class="flex items-center justify-between mb-2">
-                            <label class="form-label mb-0">💬 Discussion (200 words)</label>
-                            <button type="button" id="micBtn" onclick="toggleVoiceTyping()" 
-                                style="width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:20px;transition:all 0.2s;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;" 
-                                title="Voice Typing – Click to Start/Stop">
-                                🎙️
-                            </button>
+                            <label class="form-label mb-0">Discussion / Description</label>
+                            <button type="button" id="micBtn" onclick="toggleVoiceTyping('discussionBox', 'form')" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
                         </div>
-
-                        <!-- Live voice preview bar -->
-                        <div id="voicePreviewBar" style="display:none;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border-radius:12px;padding:10px 14px;margin-bottom:8px;">
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <!-- Animated sound-wave bars -->
-                                <div id="waveAnim" style="display:flex;align-items:center;gap:3px;height:24px;">
-                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out infinite;"></span>
-                                    <span class="wave-bar" style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.15s infinite;"></span>
-                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.3s infinite;"></span>
-                                    <span class="wave-bar" style="width:4px;background:#93c5fd;border-radius:2px;animation:wave 0.8s ease-in-out 0.45s infinite;"></span>
-                                    <span class="wave-bar" style="width:4px;background:#60a5fa;border-radius:2px;animation:wave 0.8s ease-in-out 0.6s infinite;"></span>
+                        <div class="mb-3">
+                            <label class="form-label">Mic Language</label>
+                            <select id="speechLanguageSelect" class="border border-gray-300">
+                                <option value="en-IN">English</option>
+                                <option value="hi-IN">Hindi</option>
+                            </select>
+                        </div>
+                        <div id="voicePreviewBar" class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
+                            <div class="flex items-center gap-3">
+                                <div class="flex items-center gap-1 h-6">
+                                    <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .15s infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out .3s infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .45s infinite;"></span>
                                 </div>
-                                <!-- Live interim text -->
-                                <span id="interimText" style="color:#bfdbfe;font-size:14px;font-style:italic;flex:1;">Listening...</span>
+                                <span id="interimText" class="text-blue-100 text-sm italic flex-1">Listening...</span>
                             </div>
                         </div>
-
-                        <textarea id="discussionBox" name="discussion" maxlength="1000" placeholder="Notes... या Mic 🎙️ दबाकर बोलें" rows="4" class="border border-gray-300"></textarea>
-                        <p class="text-gray-600 mt-2 text-sm flex justify-between items-center">
-                            <span id="voiceHint" style="color:#6b7280;font-size:12px;">🎙️ Mic दबाएँ → बोलें → फिर Mic दबाएँ</span>
-                            <span class="ml-auto"><span id="charCount">0</span>/200</span>
+                        <textarea id="discussionBox" name="discussion" rows="4" maxlength="1000" placeholder="Type notes here or use the mic to speak" class="border border-gray-300"></textarea>
+                        <p class="text-sm text-gray-500 mt-2 flex justify-between">
+                            <span id="voiceHint">Tap Mic, speak, then tap again to stop.</span>
+                            <span><span id="charCount">0</span>/200</span>
                         </p>
                     </div>
-                    
-                    <!-- Submit -->
-                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-xl">✅ SAVE</button>
+
+                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-lg">Save Visitor</button>
                 </form>
             </div>
         </div>
-        
-        <!-- List Tab -->
-        <div id="listTab_content" class="hidden form-container">
-            <div class="bg-white rounded-xl shadow-md overflow-hidden">
-                <div class="p-6 bg-gradient-to-r from-blue-50 to-blue-100">
-                    <h2 class="text-2xl font-bold text-gray-900">Visitors</h2>
-                    <p class="text-gray-600 mt-2" id="visitorCount">Total: 0</p>
+
+        <div id="listTab_content" class="hidden max-w-7xl mx-auto p-4 md:p-6">
+            <div class="bg-white rounded-2xl shadow-md overflow-hidden">
+                <div class="p-6 bg-gradient-to-r from-blue-50 to-sky-50">
+                    <h2 class="text-3xl font-black text-gray-900">Visitors</h2>
+                    <p class="text-gray-600 mt-1" id="visitorCount">Total: 0</p>
                 </div>
-                
+
                 <div class="p-4 border-b bg-gray-50 space-y-3">
-                    <input type="text" id="searchBox" placeholder="Search..." class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
+                    <input type="text" id="searchBox" placeholder="Search by name, phone, city..." class="px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
                     <div class="form-grid">
                         <select id="handlerFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg" onchange="filterVisitors()">
                             <option value="">All Handlers</option>
@@ -424,7 +293,7 @@
                         </select>
                     </div>
                 </div>
-                
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-200">
@@ -436,204 +305,386 @@
                                 <th class="px-4 py-3 text-left font-bold">City</th>
                                 <th class="px-4 py-3 text-left font-bold">Handler</th>
                                 <th class="px-4 py-3 text-left font-bold">Priority</th>
+                                <th class="px-4 py-3 text-left font-bold">Edit</th>
                             </tr>
                         </thead>
                         <tbody id="visitorTableBody">
-                            <tr><td colspan="7" class="px-4 py-6 text-center text-gray-600">No data</td></tr>
+                            <tr><td colspan="8" class="px-4 py-6 text-center text-gray-600">No data</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
-        
-        <!-- WhatsApp Tab -->
-        <div id="whatsappTab_content" class="hidden form-container">
-            <div class="bg-white rounded-xl shadow-md overflow-hidden p-6 max-w-3xl mx-auto">
-                <h2 class="text-2xl font-bold text-gray-900 mb-4">💬 Broadcast Welcome Messages</h2>
-                <p class="text-gray-600 mb-6">Send personalized WhatsApp messages to all visitors from <strong>Today</strong>.</p>
-                
+
+        <div id="whatsappTab_content" class="hidden max-w-4xl mx-auto p-4 md:p-6">
+            <div class="bg-white rounded-2xl shadow-md p-6">
+                <h2 class="text-3xl font-black text-gray-900 mb-4">Broadcast Welcome Messages</h2>
+                <p class="text-gray-600 mb-6">Current visitor book ke aaj ke sab visitors ko WhatsApp message bhejo.</p>
+
                 <div class="mb-6">
                     <label class="form-label">Message Template</label>
-                    <textarea id="waTemplate" rows="4" class="w-full border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
+                    <textarea id="waTemplate" rows="4" class="border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
                     <p class="text-sm text-gray-500 mt-1">Use {Name} to insert the visitor's name.</p>
                 </div>
 
-                <div class="bg-blue-50 p-4 rounded-lg flex items-center justify-between mb-6">
+                <div class="bg-blue-50 p-4 rounded-xl flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
                     <div>
                         <h3 class="font-bold text-blue-900 text-lg">Today's Queue</h3>
                         <p class="text-blue-700" id="waQueueStatus">0 visitors found for today.</p>
                     </div>
-                    <button onclick="startWhatsAppQueue()" class="btn-primary bg-blue-600 text-white hover:bg-blue-700">Load Today's List</button>
+                    <button onclick="startWhatsAppQueue()" class="btn-primary bg-blue-600 text-white hover:bg-blue-700 px-4">Load Today's List</button>
                 </div>
 
                 <div id="waActionArea" class="hidden text-center py-6 border-t">
                     <p class="text-lg font-bold mb-2">Sending to: <span id="waCurrentName" class="text-blue-600"></span></p>
                     <p class="text-gray-600 mb-6 font-mono" id="waCurrentPhone"></p>
-                    <button onclick="sendNextWhatsApp()" id="waSendBtn" class="btn-primary bg-green-500 text-white hover:bg-green-600 text-xl px-8 py-4 w-full md:w-auto">✅ Send Message <span id="waProgress"></span></button>
+                    <button onclick="sendNextWhatsApp()" id="waSendBtn" class="btn-primary bg-green-500 text-white hover:bg-green-600 text-lg px-8 py-4 w-full md:w-auto">Send Message <span id="waProgress"></span></button>
                     <button onclick="skipWhatsApp()" class="mt-4 text-gray-500 hover:text-gray-700 underline block mx-auto">Skip this person</button>
                 </div>
             </div>
         </div>
     </main>
-    
-    <!-- Footer -->
-    <footer class="bg-white border-t px-4 py-2 text-sm text-gray-600 hidden" id="mainFooter">
-        <div class="flex items-center justify-between">
+
+    <footer class="bg-white border-t px-4 py-3 text-sm text-gray-600 hidden" id="mainFooter">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
             <span id="footerStatus">Ready</span>
-            <span id="syncCount">Pending: 0</span>
+            <span id="syncCount">Saved: 0</span>
         </div>
     </footer>
-    
-    <!-- Handler Modal -->
+
     <div id="handlerModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50" onclick="if(event.target.id==='handlerModal') closeHandlerModal()">
-        <div class="bg-white rounded-xl shadow-2xl p-8 max-w-sm w-full">
-            <h2 class="text-2xl font-bold text-gray-900 mb-6">Handlers</h2>
-            
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full">
+            <h2 class="text-2xl font-black text-gray-900 mb-6">Handlers</h2>
             <form onsubmit="addHandler(event)" class="space-y-4 mb-6">
                 <input type="text" id="newHandlerName" placeholder="Handler name" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
                 <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Add</button>
             </form>
-            
             <div class="space-y-2 max-h-64 overflow-y-auto mb-6">
                 <h3 class="font-bold text-gray-900">Current:</h3>
                 <div id="handlersList"></div>
             </div>
-            
             <button onclick="closeHandlerModal()" class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
         </div>
     </div>
-    
-    <!-- Toast -->
-    <div id="toastContainer" class="fixed top-4 right-4 space-y-2 z-40"></div>
+
+    <div id="editVisitorModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50" onclick="if(event.target.id==='editVisitorModal') closeEditVisitorModal()">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="text-2xl font-black text-gray-900">Edit Visitor</h2>
+                    <p class="text-gray-600 text-sm">Description ko mic se bolkar update kar sakte ho.</p>
+                </div>
+                <button onclick="closeEditVisitorModal()" class="btn-primary bg-gray-100 text-gray-900 px-4">Close</button>
+            </div>
+
+            <form id="editVisitorForm" onsubmit="saveVisitorEdit(event)" class="space-y-5">
+                <input type="hidden" id="editVisitorId">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Name</label>
+                        <input type="text" id="editVisitorName" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Business</label>
+                        <input type="text" id="editBusinessName" required>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Phone</label>
+                        <input type="tel" id="editPhone" required pattern="\d{10}">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Handler</label>
+                        <select id="editHandlerSelect" required></select>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Priority</label>
+                        <select id="editPriority">
+                            <option value="">Not Set</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Address</label>
+                        <input type="text" id="editAddress">
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">State</label>
+                        <select id="editStateSelect" onchange="updateCities('editStateSelect','editCitySelect')"></select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">City</label>
+                        <select id="editCitySelect"></select>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="form-label mb-0">Description / Discussion</label>
+                        <button type="button" id="editMicBtn" onclick="toggleVoiceTyping('editDiscussionBox', 'edit')" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mic Language</label>
+                        <select id="editSpeechLanguageSelect">
+                            <option value="en-IN">English</option>
+                            <option value="hi-IN">Hindi</option>
+                        </select>
+                    </div>
+                    <div id="editVoicePreviewBar" class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
+                        <div class="flex items-center gap-3">
+                            <div class="flex items-center gap-1 h-6">
+                                <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out infinite;"></span>
+                                <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .15s infinite;"></span>
+                                <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out .3s infinite;"></span>
+                                <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .45s infinite;"></span>
+                            </div>
+                            <span id="editInterimText" class="text-blue-100 text-sm italic flex-1">Listening...</span>
+                        </div>
+                    </div>
+                    <textarea id="editDiscussionBox" rows="5" maxlength="1000" placeholder="Update description here or use the mic to speak"></textarea>
+                    <p class="text-sm text-gray-500 mt-2 flex justify-between">
+                        <span id="editVoiceHint">Tap Mic, speak, then tap again to stop.</span>
+                        <span><span id="editCharCount">0</span>/200</span>
+                    </p>
+                </div>
+
+                <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed top-4 right-4 space-y-2 z-50"></div>
 
     <script>
-        // --- GLOBALS ---
         let visitors = JSON.parse(localStorage.getItem('visitors') || '[]');
+        let visitorBooks = JSON.parse(localStorage.getItem('visitorBooks') || '[]');
         let handlers = JSON.parse(localStorage.getItem('handlers') || '["Gaurav", "Nikunj", "Mohit"]');
         let currentExhibition = JSON.parse(localStorage.getItem('currentExhibition') || 'null');
+        let db;
+        let recognition = null;
+        let isRecording = false;
+        let shouldRestart = false;
+        let activeVoiceFieldId = '';
+        let activeVoiceScope = 'form';
+        let savedText = '';
+        let waQueue = [];
+        let waCurrentIndex = 0;
+        const ADMIN_DELETE_CODE = 'admin2227';
 
-        // --- 1. GOOGLE APPS SCRIPT CONFIG ---
-        // USER_MUST_REPLACE_THIS_VALUE
         const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzsYK9qtVWO5KNc_W_4zVzdktlL-sB3cUUswvBPFAxkssG10n36pwDteka2PM063GU/exec";
 
-        // --- 2. FIREBASE CONFIG ---
-        // USER_MUST_REPLACE_THESE_VALUES
         const firebaseConfig = {
-          apiKey: "AIzaSyDd_CU8TptMRBB1q67aC96_L8jn2LcM6Y0",
-          authDomain: "visitorbook-359ad.firebaseapp.com",
-          projectId: "visitorbook-359ad",
-          storageBucket: "visitorbook-359ad.firebasestorage.app",
-          messagingSenderId: "551947739901",
-          appId: "1:551947739901:web:d633e2aaaa8ea5da681494",
-          measurementId: "G-T9PKMWFRBH"
+            apiKey: "AIzaSyDd_CU8TptMRBB1q67aC96_L8jn2LcM6Y0",
+            authDomain: "visitorbook-359ad.firebaseapp.com",
+            projectId: "visitorbook-359ad",
+            storageBucket: "visitorbook-359ad.firebasestorage.app",
+            messagingSenderId: "551947739901",
+            appId: "1:551947739901:web:d633e2aaaa8ea5da681494",
+            measurementId: "G-T9PKMWFRBH"
         };
-        
-        let db;
-        if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-            try {
-                firebase.initializeApp(firebaseConfig);
-                db = firebase.firestore();
-
-                // ✅ REAL-TIME LISTENER — Har naye device par instantly sync hoga
-                db.collection("visitors").onSnapshot((querySnapshot) => {
-                    let fbVisitors = [];
-                    querySnapshot.forEach((doc) => { fbVisitors.push(doc.data()); });
-
-                    // Firestore ka data ground truth manein
-                    // Sirf wo local entries rakho jinhe Firestore me add nahi kiya gaya
-                    const fbIds = new Set(fbVisitors.map(v => v.id));
-                    const localOnly = visitors.filter(v => !fbIds.has(v.id));
-                    visitors = [...fbVisitors, ...localOnly];
-                    // Id ke hisaab se sort karein (sabse pehle entry pehle)
-                    visitors.sort((a, b) => a.id - b.id);
-
-                    localStorage.setItem('visitors', JSON.stringify(visitors));
-
-                    const syncEl = document.getElementById('syncCount');
-                    if (syncEl) syncEl.textContent = 'Saved: ' + visitors.length;
-
-                    // List tab hamesha update karo
-                    if (typeof filterVisitors === 'function') filterVisitors();
-
-                }, (error) => {
-                    console.error("Firebase real-time sync error:", error);
-                });
-            } catch(e) {
-                console.error("Firebase init error:", e);
-            }
-        }
 
         const INDIA_DATA = {
-            "Andhra Pradesh": ["Visakhapatnam", "Vijayawada", "Guntur", "Tirupati"],
-            "Arunachal Pradesh": ["Itanagar", "Naharlagun"],
-            "Assam": ["Guwahati", "Dibrugarh", "Silchar"],
-            "Bihar": ["Patna", "Gaya", "Bhagalpur"],
-            "Chhattisgarh": ["Raipur", "Bilaspur"],
-            "Delhi": ["New Delhi", "East Delhi", "West Delhi"],
-            "Goa": ["Panaji", "Margao"],
-            "Gujarat": ["Ahmedabad", "Surat", "Vadodara"],
-            "Haryana": ["Chandigarh", "Faridabad"],
-            "Himachal Pradesh": ["Shimla", "Kangra"],
-            "Jharkhand": ["Ranchi", "Dhanbad"],
-            "Karnataka": ["Bangalore", "Mangalore"],
-            "Kerala": ["Kochi", "Thiruvananthapuram"],
-            "Madhya Pradesh": ["Bhopal", "Indore"],
-            "Maharashtra": ["Mumbai", "Pune"],
-            "Manipur": ["Imphal"],
-            "Meghalaya": ["Shillong"],
-            "Mizoram": ["Aizawl"],
-            "Nagaland": ["Kohima"],
-            "Odisha": ["Bhubaneswar", "Cuttack"],
-            "Punjab": ["Chandigarh", "Ludhiana"],
-            "Rajasthan": ["Jaipur", "Jodhpur"],
-            "Sikkim": ["Gangtok"],
-            "Tamil Nadu": ["Chennai", "Coimbatore"],
-            "Telangana": ["Hyderabad"],
-            "Tripura": ["Agartala"],
-            "Uttar Pradesh": ["Lucknow", "Kanpur"],
-            "Uttarakhand": ["Dehradun"],
-            "West Bengal": ["Kolkata", "Asansol"]
+            "Andaman and Nicobar Islands": ["Port Blair", "Diglipur", "Mayabunder", "Rangat", "Hut Bay", "Car Nicobar"],
+            "Andhra Pradesh": ["Anantapur", "Chittoor", "Eluru", "Guntur", "Kadapa", "Kakinada", "Kurnool", "Nandyal", "Nellore", "Ongole", "Rajahmundry", "Srikakulam", "Tirupati", "Vijayawada", "Visakhapatnam", "Vizianagaram"],
+            "Arunachal Pradesh": ["Aalo", "Anini", "Basar", "Bomdila", "Changlang", "Daporijo", "Itanagar", "Khonsa", "Naharlagun", "Namsai", "Pasighat", "Roing", "Tezu", "Tawang", "Yingkiong", "Ziro"],
+            "Assam": ["Barpeta", "Bongaigaon", "Dhemaji", "Dhubri", "Dibrugarh", "Diphu", "Goalpara", "Golaghat", "Guwahati", "Haflong", "Hailakandi", "Jorhat", "Karimganj", "Kokrajhar", "Lakhimpur", "Majuli", "Mangaldoi", "Morigaon", "Nagaon", "Nalbari", "Silchar", "Sivasagar", "Sonitpur", "Tezpur", "Tinsukia"],
+            "Bihar": ["Araria", "Arrah", "Aurangabad", "Bagaha", "Begusarai", "Bettiah", "Bhagalpur", "Bihar Sharif", "Buxar", "Chhapra", "Darbhanga", "Gaya", "Hajipur", "Jamui", "Katihar", "Kishanganj", "Madhepura", "Madhubani", "Munger", "Muzaffarpur", "Patna", "Purnia", "Saharsa", "Samastipur", "Sasaram", "Sitamarhi", "Siwan", "Supaul"],
+            "Chandigarh": ["Chandigarh"],
+            "Chhattisgarh": ["Ambikapur", "Balod", "Baloda Bazar", "Bemetara", "Bilaspur", "Dantewada", "Dhamtari", "Durg", "Gariaband", "Jagdalpur", "Janjgir", "Jashpur Nagar", "Kabirdham", "Korba", "Mahasamund", "Mungeli", "Raigarh", "Raipur", "Rajnandgaon", "Sukma"],
+            "Dadra and Nagar Haveli and Daman and Diu": ["Daman", "Diu", "Silvassa"],
+            "Delhi": ["Central Delhi", "Dwarka", "East Delhi", "Karol Bagh", "Najafgarh", "New Delhi", "North Delhi", "North East Delhi", "North West Delhi", "Rohini", "Shahdara", "South Delhi", "South East Delhi", "South West Delhi", "West Delhi"],
+            "Goa": ["Mapusa", "Margao", "Panaji", "Ponda", "Vasco da Gama"],
+            "Gujarat": ["Ahmedabad", "Amreli", "Anand", "Bharuch", "Bhavnagar", "Bhuj", "Botad", "Dahod", "Gandhinagar", "Godhra", "Himmatnagar", "Jamnagar", "Junagadh", "Mehsana", "Morbi", "Navsari", "Palanpur", "Patan", "Porbandar", "Rajkot", "Surat", "Surendranagar", "Vadodara", "Valsad", "Veraval"],
+            "Haryana": ["Ambala", "Bahadurgarh", "Bhiwani", "Charkhi Dadri", "Faridabad", "Fatehabad", "Gurugram", "Hisar", "Jhajjar", "Jind", "Kaithal", "Karnal", "Kurukshetra", "Narnaul", "Palwal", "Panchkula", "Panipat", "Rewari", "Rohtak", "Sirsa", "Sonipat", "Yamunanagar"],
+            "Himachal Pradesh": ["Bilaspur", "Chamba", "Dharamshala", "Hamirpur", "Kangra", "Kullu", "Mandi", "Nahan", "Reckong Peo", "Shimla", "Solan", "Una"],
+            "Jammu and Kashmir": ["Anantnag", "Baramulla", "Budgam", "Ganderbal", "Jammu", "Kathua", "Kishtwar", "Kupwara", "Pulwama", "Rajouri", "Ramban", "Reasi", "Samba", "Shopian", "Srinagar", "Udhampur"],
+            "Jharkhand": ["Bokaro", "Chaibasa", "Chatra", "Deoghar", "Dhanbad", "Dumka", "Garhwa", "Giridih", "Godda", "Gumla", "Hazaribagh", "Jamshedpur", "Khunti", "Latehar", "Lohardaga", "Medininagar", "Pakur", "Ranchi", "Sahebganj", "Simdega"],
+            "Karnataka": ["Bagalkot", "Ballari", "Belagavi", "Bengaluru", "Bidar", "Chamarajanagar", "Chikkaballapur", "Chikkamagaluru", "Davanagere", "Gadag", "Hassan", "Hubballi", "Kalaburagi", "Karwar", "Kolar", "Koppal", "Madikeri", "Mandya", "Mangaluru", "Mysuru", "Raichur", "Shivamogga", "Tumakuru", "Udupi", "Vijayapura", "Yadgir"],
+            "Kerala": ["Alappuzha", "Ernakulam", "Idukki", "Kannur", "Kasaragod", "Kochi", "Kollam", "Kottayam", "Kozhikode", "Malappuram", "Palakkad", "Pathanamthitta", "Thiruvananthapuram", "Thrissur", "Wayanad"],
+            "Ladakh": ["Kargil", "Leh"],
+            "Lakshadweep": ["Kavaratti", "Amini", "Andrott", "Kalpeni", "Minicoy"],
+            "Madhya Pradesh": ["Balaghat", "Barwani", "Betul", "Bhind", "Bhopal", "Burhanpur", "Chhatarpur", "Chhindwara", "Damoh", "Datia", "Dewas", "Dhar", "Guna", "Gwalior", "Hoshangabad", "Indore", "Jabalpur", "Katni", "Khandwa", "Mandsaur", "Morena", "Narsinghpur", "Neemuch", "Panna", "Raisen", "Ratlam", "Rewa", "Sagar", "Satna", "Sehore", "Shahdol", "Shivpuri", "Singrauli", "Tikamgarh", "Ujjain", "Vidisha"],
+            "Maharashtra": ["Ahmednagar", "Akola", "Amravati", "Aurangabad", "Beed", "Bhandara", "Buldhana", "Chandrapur", "Dhule", "Gadchiroli", "Jalgaon", "Jalna", "Kolhapur", "Latur", "Mumbai", "Nagpur", "Nanded", "Nandurbar", "Nashik", "Osmanabad", "Palghar", "Parbhani", "Pune", "Raigad", "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane", "Wardha", "Washim", "Yavatmal"],
+            "Manipur": ["Bishnupur", "Chandel", "Churachandpur", "Imphal", "Jiribam", "Kakching", "Senapati", "Tamenglong", "Thoubal", "Ukhrul"],
+            "Meghalaya": ["Baghmara", "Jowai", "Khliehriat", "Mawkyrwat", "Nongpoh", "Shillong", "Tura", "Williamnagar"],
+            "Mizoram": ["Aizawl", "Champhai", "Kolasib", "Lawngtlai", "Lunglei", "Mamit", "Saiha", "Serchhip"],
+            "Nagaland": ["Dimapur", "Kiphire", "Kohima", "Longleng", "Mokokchung", "Mon", "Peren", "Phek", "Tuensang", "Wokha", "Zunheboto"],
+            "Odisha": ["Angul", "Balangir", "Balasore", "Bargarh", "Baripada", "Bhadrak", "Bhubaneswar", "Boudh", "Cuttack", "Dhenkanal", "Jagatsinghpur", "Jajpur", "Jharsuguda", "Kalahandi", "Kendrapara", "Kendujhar", "Khordha", "Koraput", "Malkangiri", "Nabarangpur", "Nayagarh", "Nuapada", "Paralakhemundi", "Puri", "Rayagada", "Rourkela", "Sambalpur", "Sonepur"],
+            "Puducherry": ["Karaikal", "Mahe", "Puducherry", "Yanam"],
+            "Punjab": ["Amritsar", "Barnala", "Bathinda", "Faridkot", "Fatehgarh Sahib", "Fazilka", "Firozpur", "Gurdaspur", "Hoshiarpur", "Jalandhar", "Kapurthala", "Ludhiana", "Malerkotla", "Mansa", "Moga", "Mohali", "Muktsar", "Nawanshahr", "Pathankot", "Patiala", "Rupnagar", "Sangrur", "Tarn Taran"],
+            "Rajasthan": ["Ajmer", "Alwar", "Banswara", "Baran", "Barmer", "Bharatpur", "Bhilwara", "Bikaner", "Bundi", "Chittorgarh", "Churu", "Dausa", "Dungarpur", "Hanumangarh", "Jaipur", "Jaisalmer", "Jalore", "Jhalawar", "Jhunjhunu", "Jodhpur", "Karauli", "Kota", "Nagaur", "Pali", "Pratapgarh", "Rajsamand", "Sawai Madhopur", "Sikar", "Sirohi", "Sri Ganganagar", "Tonk", "Udaipur"],
+            "Sikkim": ["Gangtok", "Geyzing", "Mangan", "Namchi", "Pakyong", "Rangpo", "Singtam"],
+            "Tamil Nadu": ["Ariyalur", "Chengalpattu", "Chennai", "Coimbatore", "Cuddalore", "Dharmapuri", "Dindigul", "Erode", "Kanchipuram", "Kanyakumari", "Karur", "Krishnagiri", "Madurai", "Mayiladuthurai", "Nagapattinam", "Namakkal", "Nilgiris", "Perambalur", "Pudukkottai", "Ramanathapuram", "Salem", "Sivaganga", "Thanjavur", "Theni", "Thoothukudi", "Tiruchirappalli", "Tirunelveli", "Tirupattur", "Tiruppur", "Tiruvallur", "Tiruvannamalai", "Tiruvarur", "Vellore", "Viluppuram", "Virudhunagar"],
+            "Telangana": ["Adilabad", "Bhadradri Kothagudem", "Hanamkonda", "Hyderabad", "Jagtial", "Jangaon", "Karimnagar", "Khammam", "Mahabubabad", "Mahabubnagar", "Medak", "Nalgonda", "Nirmal", "Nizamabad", "Rangareddy", "Sangareddy", "Siddipet", "Suryapet", "Vikarabad", "Warangal"],
+            "Tripura": ["Agartala", "Ambassa", "Belonia", "Dharmanagar", "Kailashahar", "Khowai", "Sabroom", "Udaipur"],
+            "Uttar Pradesh": ["Agra", "Aligarh", "Ambedkar Nagar", "Amethi", "Amroha", "Auraiya", "Ayodhya", "Azamgarh", "Baghpat", "Bahraich", "Ballia", "Balrampur", "Banda", "Barabanki", "Bareilly", "Basti", "Bhadohi", "Bijnor", "Budaun", "Bulandshahr", "Chandauli", "Deoria", "Etah", "Etawah", "Farrukhabad", "Fatehpur", "Firozabad", "Ghaziabad", "Ghazipur", "Gonda", "Gorakhpur", "Hamirpur", "Hapur", "Hardoi", "Hathras", "Jalaun", "Jaunpur", "Jhansi", "Kannauj", "Kanpur", "Kasganj", "Kaushambi", "Kushinagar", "Lakhimpur Kheri", "Lalitpur", "Lucknow", "Maharajganj", "Mahoba", "Mainpuri", "Mathura", "Mau", "Meerut", "Mirzapur", "Moradabad", "Muzaffarnagar", "Noida", "Pilibhit", "Pratapgarh", "Prayagraj", "Raebareli", "Rampur", "Saharanpur", "Sambhal", "Sant Kabir Nagar", "Shahjahanpur", "Shamli", "Shravasti", "Siddharthnagar", "Sitapur", "Sonbhadra", "Sultanpur", "Unnao", "Varanasi"],
+            "Uttarakhand": ["Almora", "Bageshwar", "Chamoli", "Champawat", "Dehradun", "Haridwar", "Haldwani", "Nainital", "Pauri", "Pithoragarh", "Ramnagar", "Rishikesh", "Rudraprayag", "Rudrapur", "Tehri", "Udham Singh Nagar", "Uttarkashi"],
+            "West Bengal": ["Alipurduar", "Asansol", "Balurghat", "Bankura", "Barasat", "Bardhaman", "Berhampore", "Cooch Behar", "Darjeeling", "Durgapur", "Haldia", "Howrah", "Jalpaiguri", "Jhargram", "Kalimpong", "Kharagpur", "Kolkata", "Krishnanagar", "Malda", "Medinipur", "Purulia", "Raiganj", "Siliguri", "Tamluk"]
         };
 
         document.addEventListener('DOMContentLoaded', () => {
             registerServiceWorker();
             setDate();
-            populateStates();
+            populateStates('stateSelect');
+            populateStates('editStateSelect');
             updateHandlerSelects();
-            checkExistingSession();
             setupNetworkListeners();
+            initFirebase();
+            renderBookList();
+            checkExistingSession();
+            setupSpeechRecognition();
         });
 
-        function setupNetworkListeners() {
-            window.addEventListener('online', updateNetworkStatus);
-            window.addEventListener('offline', updateNetworkStatus);
-            updateNetworkStatus();
-        }
+        function initFirebase() {
+            if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+                return;
+            }
 
-        function updateNetworkStatus() {
-            const statusBadge = document.getElementById('statusBadge');
-            const footerStatus = document.getElementById('footerStatus');
-            if (navigator.onLine) {
-                statusBadge.className = 'status-online px-3 py-1 rounded-full text-sm font-semibold text-white';
-                statusBadge.innerHTML = '🟢 Online';
-                footerStatus.textContent = 'Ready';
-            } else {
-                statusBadge.className = 'status-offline px-3 py-1 rounded-full text-sm font-semibold text-white';
-                statusBadge.innerHTML = '🔴 Offline';
-                footerStatus.textContent = 'Working Offline';
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                subscribeBooks();
+                subscribeVisitors();
+            } catch (error) {
+                console.error("Firebase init error:", error);
             }
         }
 
-        function checkExistingSession() {
-            if (currentExhibition && currentExhibition.name) {
-                document.getElementById('exhibitionPage').classList.add('hidden');
-                document.getElementById('mainHeader').classList.remove('hidden');
-                document.getElementById('mainFooter').classList.remove('hidden');
-                document.getElementById('headerExhibition').textContent = currentExhibition.name;
-                document.getElementById('headerYear').textContent = currentExhibition.year;
-                document.getElementById('syncCount').textContent = 'Saved: ' + visitors.length;
-                switchTab('form');
+        function subscribeBooks() {
+            db.collection("visitorBooks").onSnapshot((snapshot) => {
+                const remoteBooks = [];
+                snapshot.forEach((doc) => remoteBooks.push({ ...doc.data(), _docId: doc.id }));
+                visitorBooks = mergeByKey(remoteBooks, visitorBooks, 'bookId');
+                visitorBooks.sort((a, b) => (b.year || '').localeCompare(a.year || '') || (a.name || '').localeCompare(b.name || ''));
+                localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
+                renderBookList();
+                checkCurrentBookAvailability();
+            }, (error) => console.error("Book sync error:", error));
+        }
+
+        function subscribeVisitors() {
+            db.collection("visitors").onSnapshot((snapshot) => {
+                const remoteVisitors = [];
+                snapshot.forEach((doc) => remoteVisitors.push({ ...doc.data(), _docId: doc.id }));
+                visitors = mergeByKey(remoteVisitors, visitors, 'id');
+                visitors.sort((a, b) => extractSortNumber(a.id) - extractSortNumber(b.id));
+                localStorage.setItem('visitors', JSON.stringify(visitors));
+                updateCurrentBookMeta();
+                updateSyncCount();
+                filterVisitors();
+                renderBookList();
+            }, (error) => console.error("Visitor sync error:", error));
+        }
+
+        function mergeByKey(primaryList, fallbackList, key) {
+            const map = new Map();
+            [...fallbackList, ...primaryList].forEach((item) => {
+                if (item && item[key] !== undefined && item[key] !== null) {
+                    map.set(item[key], item);
+                }
+            });
+            return Array.from(map.values());
+        }
+
+        function extractSortNumber(value) {
+            const matched = String(value || '').match(/^\d+/);
+            return matched ? Number(matched[0]) : 0;
+        }
+
+        function normalizeBookKey(name, year) {
+            return `${String(name || '').trim().toLowerCase().replace(/\s+/g, '-')}-${String(year || '').trim()}`;
+        }
+
+        function getBookId(name, year) {
+            return normalizeBookKey(name, year);
+        }
+
+        function createBookRecord(name, year) {
+            const cleanName = String(name || '').trim();
+            const cleanYear = String(year || '').trim();
+            return {
+                bookId: getBookId(cleanName, cleanYear),
+                name: cleanName,
+                year: cleanYear,
+                createdAt: new Date().toISOString()
+            };
+        }
+
+        function getCurrentBookVisitors() {
+            if (!currentExhibition) {
+                return [];
             }
+
+            return visitors.filter((visitor) => {
+                if (visitor.bookId) {
+                    return visitor.bookId === currentExhibition.bookId;
+                }
+                return normalizeBookKey(visitor.exhibition, visitor.year) === currentExhibition.bookId;
+            });
+        }
+
+        function getVisitorsByBookId(bookId) {
+            return visitors.filter((visitor) => {
+                if (visitor.bookId) {
+                    return visitor.bookId === bookId;
+                }
+                return normalizeBookKey(visitor.exhibition, visitor.year) === bookId;
+            });
+        }
+
+        function renderBookList() {
+            const bookList = document.getElementById('bookList');
+            if (!bookList) {
+                return;
+            }
+
+            if (!visitorBooks.length) {
+                bookList.innerHTML = '<div class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-6 text-center text-blue-700 font-semibold">Abhi tak koi visitor book nahi bani hai.</div>';
+                return;
+            }
+
+            bookList.innerHTML = visitorBooks.map((book) => {
+                const count = getVisitorsByBookId(book.bookId).length;
+                return `
+                    <div class="rounded-2xl bg-gradient-to-br from-white to-blue-50 border border-blue-100 hover:border-blue-300 hover:shadow-lg transition p-5">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-sm uppercase tracking-[0.2em] text-blue-500 font-bold">${book.year}</p>
+                                <h3 class="text-2xl font-black text-gray-900 mt-1">${escapeHtml(book.name)}</h3>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full">${count} visitors</span>
+                                <button type="button" onclick="deleteVisitorBook('${escapeJs(book.bookId)}')" class="btn-primary bg-red-100 text-red-700 hover:bg-red-200 px-3 text-sm">Delete</button>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 mt-4">Click karke is visitor book ko kholo aur list dekho.</p>
+                        <button type="button" onclick="openBook('${escapeJs(book.bookId)}')" class="btn-primary mt-4 w-full bg-blue-600 text-white hover:bg-blue-700 px-4">Open Book</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(value) {
+            return String(value || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeJs(value) {
+            return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
         function registerServiceWorker() {
@@ -642,73 +693,225 @@
             }
         }
 
+        function setupNetworkListeners() {
+            window.addEventListener('online', updateNetworkStatus);
+            window.addEventListener('offline', updateNetworkStatus);
+            updateNetworkStatus();
+        }
+
+        function updateNetworkStatus() {
+            const online = navigator.onLine;
+            const statusBadge = document.getElementById('statusBadge');
+            const footerStatus = document.getElementById('footerStatus');
+            const bookSyncState = document.getElementById('bookSyncState');
+
+            if (statusBadge) {
+                statusBadge.className = `px-3 py-2 rounded-full text-sm font-semibold ${online ? 'bg-emerald-500' : 'bg-red-500'} text-white`;
+                statusBadge.textContent = online ? 'Online' : 'Offline';
+            }
+
+            if (footerStatus) {
+                footerStatus.textContent = online ? 'Real-time sync active' : 'Offline mode active';
+            }
+
+            if (bookSyncState) {
+                bookSyncState.textContent = online ? 'Live Sync Ready' : 'Offline';
+            }
+        }
+
         function setDate() {
             document.getElementById('visitDate').value = new Date().toISOString().split('T')[0];
         }
 
-        function populateStates() {
+        function populateStates(selectId) {
+            const select = document.getElementById(selectId);
+            if (!select) {
+                return;
+            }
             const states = Object.keys(INDIA_DATA).sort();
             let html = '<option value="">Select State</option>';
-            states.forEach(s => html += `<option value="${s}">${s}</option>`);
-            document.getElementById('stateSelect').innerHTML = html;
+            states.forEach((state) => {
+                html += `<option value="${escapeHtml(state)}">${escapeHtml(state)}</option>`;
+            });
+            select.innerHTML = html;
         }
 
-        function updateCities() {
-            const state = document.getElementById('stateSelect').value;
-            const citySelect = document.getElementById('citySelect');
+        function updateCities(stateSelectId = 'stateSelect', citySelectId = 'citySelect') {
+            const state = document.getElementById(stateSelectId).value;
+            const citySelect = document.getElementById(citySelectId);
             if (!state) {
                 citySelect.innerHTML = '<option value="">Select State</option>';
                 return;
             }
+
             const cities = INDIA_DATA[state] || [];
             let html = '<option value="">Select City</option>';
-            cities.forEach(c => html += `<option value="${c}">${c}</option>`);
+            cities.forEach((city) => {
+                html += `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`;
+            });
             citySelect.innerHTML = html;
         }
 
-        function startExhibition(e) {
-            e.preventDefault();
+        function checkExistingSession() {
+            if (currentExhibition && currentExhibition.bookId) {
+                openBook(currentExhibition.bookId, false);
+            }
+        }
+
+        function checkCurrentBookAvailability() {
+            if (!currentExhibition || !currentExhibition.bookId) {
+                return;
+            }
+
+            const matchedBook = visitorBooks.find((book) => book.bookId === currentExhibition.bookId);
+            if (matchedBook) {
+                currentExhibition = matchedBook;
+                localStorage.setItem('currentExhibition', JSON.stringify(currentExhibition));
+                updateCurrentBookMeta();
+            }
+        }
+
+        function startExhibition(event) {
+            event.preventDefault();
             const name = document.getElementById('exhibitionName').value.trim();
             const year = document.getElementById('exhibitionYear').value.trim();
 
             if (!name || !year) {
-                showToast('Fill all fields', 'error');
+                showToast('State / exhibition name aur year dono bhariye.', 'warning');
                 return;
             }
 
-            currentExhibition = { name, year };
+            const book = createBookRecord(name, year);
+            const existing = visitorBooks.find((item) => item.bookId === book.bookId);
+            currentExhibition = existing || book;
             localStorage.setItem('currentExhibition', JSON.stringify(currentExhibition));
-            localStorage.setItem('visitors', JSON.stringify(visitors));
 
+            if (!existing) {
+                visitorBooks.push(book);
+                localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
+                renderBookList();
+                if (db) {
+                    db.collection('visitorBooks').doc(book.bookId).set(book, { merge: true }).catch((error) => console.error('Book save error:', error));
+                }
+            }
+
+            openBook(book.bookId, false);
+        }
+
+        function openBook(bookId, showToastMessage = true) {
+            const book = visitorBooks.find((item) => item.bookId === bookId)
+                || (currentExhibition && currentExhibition.bookId === bookId ? currentExhibition : null);
+
+            if (!book) {
+                showToast('Ye visitor book abhi available nahi hai.', 'warning');
+                return;
+            }
+
+            currentExhibition = book;
+            localStorage.setItem('currentExhibition', JSON.stringify(currentExhibition));
             document.getElementById('exhibitionPage').classList.add('hidden');
             document.getElementById('mainHeader').classList.remove('hidden');
             document.getElementById('mainFooter').classList.remove('hidden');
-            document.getElementById('headerExhibition').textContent = name;
-            document.getElementById('headerYear').textContent = year;
-            document.getElementById('syncCount').textContent = 'Saved: ' + visitors.length;
-
-            switchTab('form');
-        }
-
-        function goBackToExhibition() {
-            if (confirm('Clear session?')) {
-                localStorage.removeItem('currentExhibition');
-                localStorage.removeItem('visitors');
-                document.getElementById('mainHeader').classList.add('hidden');
-                document.getElementById('mainFooter').classList.add('hidden');
-                document.getElementById('exhibitionPage').classList.remove('hidden');
-                document.getElementById('visitorForm').reset();
-                setDate();
-                populateStates();
-                currentExhibition = null;
+            updateCurrentBookMeta();
+            updateSyncCount();
+            switchTab('list');
+            if (showToastMessage) {
+                showToast(`${book.name} ${book.year} book opened`, 'success');
             }
         }
 
-        function handleFormSubmit(e) {
-            e.preventDefault();
-            const formData = new FormData(document.getElementById('visitorForm'));
+        function deleteVisitorBook(bookId) {
+            const book = visitorBooks.find((item) => item.bookId === bookId);
+            if (!book) {
+                showToast('Visitor book nahi mila.', 'error');
+                return;
+            }
+
+            const enteredCode = prompt(`To delete ${book.name} ${book.year}, enter admin code.`);
+            if (enteredCode === null) {
+                return;
+            }
+
+            if (enteredCode.trim() !== ADMIN_DELETE_CODE) {
+                showToast('Wrong admin code. Book delete nahi hua.', 'error');
+                return;
+            }
+
+            const bookVisitors = getVisitorsByBookId(bookId);
+            visitors = visitors.filter((visitor) => {
+                const visitorBookId = visitor.bookId || normalizeBookKey(visitor.exhibition, visitor.year);
+                return visitorBookId !== bookId;
+            });
+            visitorBooks = visitorBooks.filter((item) => item.bookId !== bookId);
+
+            localStorage.setItem('visitors', JSON.stringify(visitors));
+            localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
+
+            if (currentExhibition && currentExhibition.bookId === bookId) {
+                goBackToExhibition();
+            } else {
+                updateSyncCount();
+            }
+
+            renderBookList();
+            filterVisitors();
+            showToast(`Book deleted: ${book.name} ${book.year}`, 'success');
+
+            if (db) {
+                db.collection('visitorBooks').doc(bookId).delete().catch((error) => console.error('Book delete error:', error));
+                bookVisitors.forEach((visitor) => {
+                    db.collection('visitors').doc(String(visitor.id)).delete().catch((error) => console.error('Visitor delete error:', error));
+                });
+            }
+        }
+
+        function updateCurrentBookMeta() {
+            if (!currentExhibition) {
+                return;
+            }
+            const title = `${currentExhibition.name} - ${currentExhibition.year}`;
+            const matchedBook = visitorBooks.find((book) => book.bookId === currentExhibition.bookId);
+            if (matchedBook) {
+                currentExhibition = matchedBook;
+                localStorage.setItem('currentExhibition', JSON.stringify(currentExhibition));
+            }
+            document.getElementById('headerExhibition').textContent = currentExhibition.name;
+            document.getElementById('headerYear').textContent = currentExhibition.year;
+            document.getElementById('currentBookBadge').textContent = title;
+        }
+
+        function updateSyncCount() {
+            const count = getCurrentBookVisitors().length;
+            document.getElementById('syncCount').textContent = `Saved: ${count}`;
+        }
+
+        function goBackToExhibition() {
+            currentExhibition = null;
+            localStorage.removeItem('currentExhibition');
+            document.getElementById('mainHeader').classList.add('hidden');
+            document.getElementById('mainFooter').classList.add('hidden');
+            document.getElementById('exhibitionPage').classList.remove('hidden');
+            document.getElementById('visitorForm').reset();
+            setDate();
+            populateStates('stateSelect');
+            updateCities('stateSelect', 'citySelect');
+            forceStopVoice();
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            if (!currentExhibition) {
+                showToast('Pehle visitor book open karo.', 'warning');
+                return;
+            }
+
+            const form = document.getElementById('visitorForm');
+            const formData = new FormData(form);
+            const id = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
             const visitor = {
-                id: Date.now(),
+                id,
+                bookId: currentExhibition.bookId,
+                bookName: currentExhibition.name,
                 date: document.getElementById('visitDate').value,
                 visitorName: formData.get('visitorName'),
                 businessName: formData.get('businessName'),
@@ -720,95 +923,104 @@
                 priority: formData.get('priority') || 'Not Set',
                 discussion: formData.get('discussion'),
                 exhibition: currentExhibition.name,
-                year: currentExhibition.year
+                year: currentExhibition.year,
+                createdAt: new Date().toISOString()
             };
 
-            visitors.push(visitor);
+            visitors = mergeByKey([visitor], visitors, 'id');
             localStorage.setItem('visitors', JSON.stringify(visitors));
-            document.getElementById('syncCount').textContent = 'Saved: ' + visitors.length;
+            updateSyncCount();
 
-            // Save to Google Sheets
             if (GOOGLE_APPS_SCRIPT_URL !== "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL") {
                 fetch(GOOGLE_APPS_SCRIPT_URL, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(visitor)
-                }).catch(err => console.log("Google Sheets Sync Error", err));
+                }).catch((error) => console.log('Google Sheets Sync Error', error));
             }
 
-            // Save to Firebase
-            if (typeof db !== 'undefined') {
-                db.collection("visitors").add(visitor).catch((error) => console.error("Error adding document: ", error));
+            if (db) {
+                db.collection('visitors').doc(visitor.id).set(visitor, { merge: true }).catch((error) => console.error('Visitor save error:', error));
             }
 
-            showToast('✅ Saved!', 'success');
-            document.getElementById('visitorForm').reset();
+            form.reset();
             setDate();
-            populateStates();
+            populateStates('stateSelect');
+            updateCities('stateSelect', 'citySelect');
+            document.getElementById('discussionBox').dispatchEvent(new Event('input', { bubbles: true }));
+            filterVisitors();
+            renderBookList();
             switchTab('list');
+            showToast('Visitor saved and synced.', 'success');
         }
 
         function exportCSV() {
-            if (visitors.length === 0) {
-                showToast('No data to export', 'warning');
+            const currentVisitors = getCurrentBookVisitors();
+            if (!currentVisitors.length) {
+                showToast('Current book me export karne layak data nahi hai.', 'warning');
                 return;
             }
+
             const headers = ['Date', 'Name', 'Business Name', 'Address', 'State', 'City', 'Phone', 'Handler', 'Priority', 'Discussion', 'Exhibition Name', 'Year'];
             let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + "\n";
-            
-            visitors.forEach(v => {
+
+            currentVisitors.forEach((visitor) => {
                 const row = [
-                    v.date,
-                    `"${(v.visitorName || '').replace(/"/g, '""')}"`,
-                    `"${(v.businessName || '').replace(/"/g, '""')}"`,
-                    `"${(v.address || '').replace(/"/g, '""')}"`,
-                    `"${(v.state || '').replace(/"/g, '""')}"`,
-                    `"${(v.city || '').replace(/"/g, '""')}"`,
-                    `"${v.phone}"`,
-                    `"${(v.handler || '').replace(/"/g, '""')}"`,
-                    v.priority,
-                    `"${(v.discussion || '').replace(/"/g, '""')}"`,
-                    `"${(v.exhibition || '').replace(/"/g, '""')}"`,
-                    v.year
+                    visitor.date,
+                    `"${String(visitor.visitorName || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.businessName || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.address || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.state || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.city || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.phone || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.handler || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.priority || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.discussion || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.exhibition || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.year || '').replace(/"/g, '""')}"`
                 ];
                 csvContent += row.join(',') + "\n";
             });
 
             const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `Visitors_${currentExhibition ? currentExhibition.name.replace(/\s+/g, '_') : 'Data'}.csv`);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Visitors_${currentExhibition.name.replace(/\s+/g, '_')}_${currentExhibition.year}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
         }
 
         function filterVisitors() {
-            const search = document.getElementById('searchBox').value.toLowerCase();
+            const search = (document.getElementById('searchBox').value || '').toLowerCase();
             const handler = document.getElementById('handlerFilter').value;
             const priority = document.getElementById('priorityFilter').value;
 
-            const filtered = visitors.filter(v => {
-                const matchSearch = !search || v.visitorName.toLowerCase().includes(search) || v.phone.includes(search) || v.city.toLowerCase().includes(search);
-                const matchHandler = !handler || v.handler === handler;
-                const matchPriority = !priority || v.priority === priority;
+            const filtered = getCurrentBookVisitors().filter((visitor) => {
+                const name = String(visitor.visitorName || '').toLowerCase();
+                const phone = String(visitor.phone || '');
+                const city = String(visitor.city || '').toLowerCase();
+                const matchSearch = !search || name.includes(search) || phone.includes(search) || city.includes(search);
+                const matchHandler = !handler || visitor.handler === handler;
+                const matchPriority = !priority || visitor.priority === priority;
                 return matchSearch && matchHandler && matchPriority;
             });
 
             const tbody = document.getElementById('visitorTableBody');
-            if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center">No data</td></tr>';
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-gray-600">No data</td></tr>';
             } else {
-                tbody.innerHTML = filtered.map(v => `
+                tbody.innerHTML = filtered.map((visitor) => `
                     <tr class="border-b hover:bg-blue-50">
-                        <td class="px-4 py-3">${v.date}</td>
-                        <td class="px-4 py-3 font-bold">${v.visitorName}</td>
-                        <td class="px-4 py-3">${v.businessName}</td>
-                        <td class="px-4 py-3 font-mono">${v.phone}</td>
-                        <td class="px-4 py-3">${v.city}</td>
-                        <td class="px-4 py-3">${v.handler}</td>
-                        <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-bold ${v.priority === 'High' ? 'bg-red-200 text-red-900' : v.priority === 'Medium' ? 'bg-yellow-200 text-yellow-900' : v.priority === 'Low' ? 'bg-green-200 text-green-900' : 'bg-gray-200'}">${v.priority}</span></td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.date)}</td>
+                        <td class="px-4 py-3 font-bold">${escapeHtml(visitor.visitorName)}</td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.businessName)}</td>
+                        <td class="px-4 py-3 font-mono">${escapeHtml(visitor.phone)}</td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.city)}</td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.handler)}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-bold ${getPriorityClass(visitor.priority)}">${escapeHtml(visitor.priority || 'Not Set')}</span></td>
+                        <td class="px-4 py-3"><button type="button" onclick="openEditVisitor('${escapeJs(visitor.id)}')" class="btn-primary bg-blue-100 text-blue-700 hover:bg-blue-200 px-3">Edit</button></td>
                     </tr>
                 `).join('');
             }
@@ -816,13 +1028,20 @@
             document.getElementById('visitorCount').textContent = `Total: ${filtered.length}`;
         }
 
+        function getPriorityClass(priority) {
+            if (priority === 'High') return 'bg-red-200 text-red-900';
+            if (priority === 'Medium') return 'bg-yellow-200 text-yellow-900';
+            if (priority === 'Low') return 'bg-green-200 text-green-900';
+            return 'bg-gray-200 text-gray-800';
+        }
+
         function openHandlerModal() {
             document.getElementById('handlerModal').classList.remove('hidden');
             const list = document.getElementById('handlersList');
-            list.innerHTML = handlers.map(h => `
-                <div class="flex items-center justify-between p-3 bg-gray-100 rounded">
-                    <span class="font-medium">${h}</span>
-                    <button type="button" onclick="removeHandler('${h}')" class="text-red-600 hover:text-red-800 font-bold">✕</button>
+            list.innerHTML = handlers.map((handler) => `
+                <div class="flex items-center justify-between p-3 bg-gray-100 rounded-lg">
+                    <span class="font-medium">${escapeHtml(handler)}</span>
+                    <button type="button" onclick="removeHandler('${escapeJs(handler)}')" class="text-red-600 hover:text-red-800 font-bold">X</button>
                 </div>
             `).join('');
         }
@@ -831,33 +1050,39 @@
             document.getElementById('handlerModal').classList.add('hidden');
         }
 
-        function addHandler(e) {
-            e.preventDefault();
+        function addHandler(event) {
+            event.preventDefault();
             const name = document.getElementById('newHandlerName').value.trim();
             if (!name || handlers.includes(name)) {
-                showToast(handlers.includes(name) ? 'Exists' : 'Enter name', 'warning');
+                showToast(!name ? 'Handler name daliye.' : 'Ye handler pehle se hai.', 'warning');
                 return;
             }
             handlers.push(name);
+            handlers.sort((a, b) => a.localeCompare(b));
             localStorage.setItem('handlers', JSON.stringify(handlers));
             updateHandlerSelects();
             openHandlerModal();
             document.getElementById('newHandlerName').value = '';
-            showToast('✅ Added!', 'success');
+            showToast('Handler added.', 'success');
         }
 
         function removeHandler(name) {
-            handlers = handlers.filter(h => h !== name);
+            handlers = handlers.filter((handler) => handler !== name);
             localStorage.setItem('handlers', JSON.stringify(handlers));
             updateHandlerSelects();
             openHandlerModal();
         }
 
         function updateHandlerSelects() {
-            ['handlerSelect', 'handlerFilter'].forEach(id => {
+            ['handlerSelect', 'handlerFilter', 'editHandlerSelect'].forEach((id) => {
                 const select = document.getElementById(id);
+                if (!select) {
+                    return;
+                }
                 let html = '<option value="">Select</option>';
-                handlers.forEach(h => html += `<option value="${h}">${h}</option>`);
+                handlers.forEach((handler) => {
+                    html += `<option value="${escapeHtml(handler)}">${escapeHtml(handler)}</option>`;
+                });
                 select.innerHTML = html;
             });
         }
@@ -866,28 +1091,92 @@
             document.getElementById('formTab_content').style.display = tab === 'form' ? 'block' : 'none';
             document.getElementById('listTab_content').style.display = tab === 'list' ? 'block' : 'none';
             document.getElementById('whatsappTab_content').style.display = tab === 'whatsapp' ? 'block' : 'none';
-            
-            document.getElementById('formTab').className = tab === 'form' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600';
-            document.getElementById('listTab').className = tab === 'list' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600';
-            document.getElementById('whatsappTab').className = tab === 'whatsapp' ? 'btn-primary bg-white text-blue-600 hover:bg-blue-50 hidden md:block' : 'btn-primary bg-green-500 text-white hover:bg-green-600 hidden md:block';
-            
-            if (tab === 'list') filterVisitors();
+
+            document.getElementById('formTab').className = tab === 'form' ? 'btn-primary bg-white text-blue-700 hover:bg-blue-50 px-4' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4';
+            document.getElementById('listTab').className = tab === 'list' ? 'btn-primary bg-white text-blue-700 hover:bg-blue-50 px-4' : 'btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4';
+            document.getElementById('whatsappTab').className = tab === 'whatsapp' ? 'btn-primary bg-white text-green-700 hover:bg-green-50 px-4' : 'btn-primary bg-green-500 text-white hover:bg-green-600 px-4';
+
+            if (tab === 'list') {
+                filterVisitors();
+            }
         }
 
-        // --- WhatsApp Logic ---
-        let waQueue = [];
-        let waCurrentIndex = 0;
+        function openEditVisitor(visitorId) {
+            const visitor = visitors.find((item) => String(item.id) === String(visitorId));
+            if (!visitor) {
+                showToast('Visitor nahi mila.', 'error');
+                return;
+            }
+
+            document.getElementById('editVisitorId').value = visitor.id;
+            document.getElementById('editVisitorName').value = visitor.visitorName || '';
+            document.getElementById('editBusinessName').value = visitor.businessName || '';
+            document.getElementById('editPhone').value = visitor.phone || '';
+            document.getElementById('editAddress').value = visitor.address || '';
+            document.getElementById('editDiscussionBox').value = visitor.discussion || '';
+            document.getElementById('editPriority').value = visitor.priority === 'Not Set' ? '' : (visitor.priority || '');
+            updateHandlerSelects();
+            document.getElementById('editHandlerSelect').value = visitor.handler || '';
+            populateStates('editStateSelect');
+            document.getElementById('editStateSelect').value = visitor.state || '';
+            updateCities('editStateSelect', 'editCitySelect');
+            document.getElementById('editCitySelect').value = visitor.city || '';
+            document.getElementById('editDiscussionBox').dispatchEvent(new Event('input', { bubbles: true }));
+            document.getElementById('editVisitorModal').classList.remove('hidden');
+        }
+
+        function closeEditVisitorModal() {
+            document.getElementById('editVisitorModal').classList.add('hidden');
+            if (activeVoiceScope === 'edit') {
+                forceStopVoice();
+            }
+        }
+
+        function saveVisitorEdit(event) {
+            event.preventDefault();
+            const visitorId = document.getElementById('editVisitorId').value;
+            const index = visitors.findIndex((item) => String(item.id) === String(visitorId));
+            if (index === -1) {
+                showToast('Visitor nahi mila.', 'error');
+                return;
+            }
+
+            const updated = {
+                ...visitors[index],
+                visitorName: document.getElementById('editVisitorName').value.trim(),
+                businessName: document.getElementById('editBusinessName').value.trim(),
+                phone: document.getElementById('editPhone').value.trim(),
+                handler: document.getElementById('editHandlerSelect').value,
+                priority: document.getElementById('editPriority').value || 'Not Set',
+                address: document.getElementById('editAddress').value.trim(),
+                state: document.getElementById('editStateSelect').value,
+                city: document.getElementById('editCitySelect').value,
+                discussion: document.getElementById('editDiscussionBox').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            visitors[index] = updated;
+            localStorage.setItem('visitors', JSON.stringify(visitors));
+            filterVisitors();
+            renderBookList();
+            closeEditVisitorModal();
+            showToast('Visitor updated.', 'success');
+
+            if (db) {
+                db.collection('visitors').doc(updated.id).set(updated, { merge: true }).catch((error) => console.error('Visitor update error:', error));
+            }
+        }
 
         function startWhatsAppQueue() {
             const today = new Date().toISOString().split('T')[0];
-            waQueue = visitors.filter(v => v.date === today && v.phone && v.phone.length >= 10);
+            waQueue = getCurrentBookVisitors().filter((visitor) => visitor.date === today && String(visitor.phone || '').replace(/\D/g, '').length >= 10);
             waCurrentIndex = 0;
 
             const status = document.getElementById('waQueueStatus');
             const actionArea = document.getElementById('waActionArea');
 
-            if (waQueue.length === 0) {
-                status.textContent = "0 visitors found for today with valid phone numbers.";
+            if (!waQueue.length) {
+                status.textContent = '0 visitors found for today with valid phone numbers.';
                 actionArea.classList.add('hidden');
             } else {
                 status.textContent = `${waQueue.length} visitors in queue.`;
@@ -899,30 +1188,32 @@
         function updateWhatsAppUI() {
             if (waCurrentIndex >= waQueue.length) {
                 document.getElementById('waActionArea').classList.add('hidden');
-                document.getElementById('waQueueStatus').textContent = "✅ All messages sent!";
-                showToast("All messages completed!", "success");
+                document.getElementById('waQueueStatus').textContent = 'All messages completed.';
+                showToast('All messages completed.', 'success');
                 return;
             }
 
             const visitor = waQueue[waCurrentIndex];
             document.getElementById('waCurrentName').textContent = visitor.visitorName || 'Guest';
-            document.getElementById('waCurrentPhone').textContent = visitor.phone;
+            document.getElementById('waCurrentPhone').textContent = visitor.phone || '';
             document.getElementById('waProgress').textContent = `(${waCurrentIndex + 1}/${waQueue.length})`;
         }
 
         function sendNextWhatsApp() {
-            if (waCurrentIndex >= waQueue.length) return;
-            
+            if (waCurrentIndex >= waQueue.length) {
+                return;
+            }
+
             const visitor = waQueue[waCurrentIndex];
             const template = document.getElementById('waTemplate').value;
-            const msg = template.replace(/{Name}/g, visitor.visitorName || 'Guest');
-            
-            let phone = visitor.phone.replace(/\D/g, '');
-            if (phone.length === 10) phone = '91' + phone;
+            const message = template.replace(/{Name}/g, visitor.visitorName || 'Guest');
+            let phone = String(visitor.phone || '').replace(/\D/g, '');
 
-            const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-            window.open(url, '_blank');
+            if (phone.length === 10) {
+                phone = '91' + phone;
+            }
 
+            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank');
             waCurrentIndex++;
             updateWhatsAppUI();
         }
@@ -932,7 +1223,7 @@
             updateWhatsAppUI();
         }
 
-        function showToast(msg, type = 'info') {
+        function showToast(message, type = 'info') {
             const toast = document.createElement('div');
             const colors = {
                 success: 'bg-green-100 text-green-800',
@@ -941,144 +1232,163 @@
                 info: 'bg-blue-100 text-blue-800'
             };
             toast.className = `${colors[type]} p-4 rounded-lg shadow-lg font-bold toast`;
-            toast.textContent = msg;
+            toast.textContent = message;
             document.getElementById('toastContainer').appendChild(toast);
             setTimeout(() => toast.remove(), 3000);
         }
 
-        // --- Voice Typing (Enhanced Speech-to-Text) ---
-        let recognition = null;
-        let isRecording = false;
-        let savedText = '';        // confirmed (final) text
-        let shouldRestart = false; // manual stop vs natural end
+        function setupSpeechRecognition() {
+            if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+                return;
+            }
 
-        // Add wave animation CSS
-        (function(){
-            const s = document.createElement('style');
-            s.textContent = `
-                @keyframes wave {
-                    0%,100%{height:6px} 50%{height:22px}
-                }
-                #micBtn.recording {
-                    background: #dc2626 !important;
-                    color: #fff !important;
-                    box-shadow: 0 0 0 4px rgba(220,38,38,0.3);
-                    animation: micPulse 1s ease-in-out infinite;
-                }
-                @keyframes micPulse {
-                    0%,100%{box-shadow:0 0 0 4px rgba(220,38,38,0.3);}
-                    50%{box-shadow:0 0 0 10px rgba(220,38,38,0.1);}
-                }
-            `;
-            document.head.appendChild(s);
-        })();
-
-        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             recognition = new SR();
             recognition.continuous = true;
-            recognition.interimResults = true;  // show text AS YOU SPEAK
+            recognition.interimResults = true;
             recognition.maxAlternatives = 1;
-            recognition.lang = 'hi-IN';         // Hindi primary – also handles English/Hinglish
+            recognition.lang = 'en-IN';
 
             recognition.onstart = function() {
                 isRecording = true;
-                savedText = document.getElementById('discussionBox').value;
-                // UI → recording state
-                const btn = document.getElementById('micBtn');
-                btn.textContent = '⏹️';
-                btn.classList.add('recording');
-                document.getElementById('voicePreviewBar').style.display = 'block';
-                document.getElementById('interimText').textContent = 'Listening...';
-                document.getElementById('voiceHint').textContent = '⏹️ Mic फिर दबाएँ → Recording रुकेगी';
+                const field = document.getElementById(activeVoiceFieldId);
+                savedText = field ? field.value : '';
+                setVoiceUI(true);
             };
 
             recognition.onresult = function(event) {
                 let interimTranscript = '';
-                let finalTranscript  = '';
+                let finalTranscript = '';
 
                 for (let i = event.resultIndex; i < event.results.length; i++) {
-                    const t = event.results[i][0].transcript;
+                    const transcript = event.results[i][0].transcript;
                     if (event.results[i].isFinal) {
-                        finalTranscript += t + ' ';
+                        finalTranscript += transcript + ' ';
                     } else {
-                        interimTranscript += t;
+                        interimTranscript += transcript;
                     }
                 }
 
-                // Update interim preview live
-                if (interimTranscript) {
-                    document.getElementById('interimText').textContent = '💬 ' + interimTranscript;
+                const interimEl = getVoiceElement('interim');
+                if (interimEl) {
+                    interimEl.textContent = interimTranscript ? `Listening: ${interimTranscript}` : 'Listening...';
                 }
 
-                // Append finalised words into textarea
                 if (finalTranscript) {
-                    savedText += (savedText.length > 0 && !savedText.endsWith(' ') ? ' ' : '') + finalTranscript;
-                    const box = document.getElementById('discussionBox');
-                    box.value = savedText;
-                    box.dispatchEvent(new Event('input', { bubbles: true }));
-                    document.getElementById('interimText').textContent = 'Listening...';
+                    savedText += (savedText && !savedText.endsWith(' ') ? ' ' : '') + finalTranscript.trim() + ' ';
+                    const field = document.getElementById(activeVoiceFieldId);
+                    if (field) {
+                        field.value = savedText.trim();
+                        field.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    if (interimEl) {
+                        interimEl.textContent = 'Listening...';
+                    }
                 }
             };
 
             recognition.onerror = function(event) {
                 console.error('Speech error', event.error);
-                if (event.error === 'no-speech') return; // ignore silence
-                if (event.error === 'network') {
-                    showToast('Network error – check internet & retry.', 'error');
-                } else {
-                    showToast('Mic error: ' + event.error, 'error');
+                if (event.error !== 'no-speech') {
+                    showToast(`Mic error: ${event.error}`, 'error');
                 }
                 forceStopVoice();
             };
 
-            // Auto-restart so it doesn't cut off (Chrome stops after ~60s)
             recognition.onend = function() {
                 if (shouldRestart && isRecording) {
-                    try { recognition.start(); } catch(e) {}
+                    try {
+                        recognition.start();
+                    } catch (error) {
+                        console.error(error);
+                    }
                 } else {
                     forceStopVoice();
                 }
             };
         }
 
-        function toggleVoiceTyping() {
+        function toggleVoiceTyping(fieldId, scope) {
             if (!recognition) {
-                showToast('Voice typing is not supported in this browser. Use Chrome.', 'warning');
+                showToast('Voice typing ke liye Chrome use karein.', 'warning');
                 return;
             }
-            if (isRecording) {
-                // User clicked STOP
+
+            if (isRecording && activeVoiceFieldId === fieldId) {
                 shouldRestart = false;
                 forceStopVoice();
-            } else {
-                // User clicked START
-                shouldRestart = true;
-                savedText = document.getElementById('discussionBox').value;
-                try { recognition.start(); } catch(e) { console.error(e); }
+                return;
+            }
+
+            if (isRecording) {
+                forceStopVoice();
+            }
+
+            activeVoiceFieldId = fieldId;
+            activeVoiceScope = scope;
+            shouldRestart = true;
+            savedText = document.getElementById(fieldId).value;
+            recognition.lang = getSelectedSpeechLanguage(scope);
+
+            try {
+                recognition.start();
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function getVoiceElement(type) {
+            const prefix = activeVoiceScope === 'edit' ? 'edit' : '';
+            if (type === 'button') return document.getElementById(prefix ? 'editMicBtn' : 'micBtn');
+            if (type === 'bar') return document.getElementById(prefix ? 'editVoicePreviewBar' : 'voicePreviewBar');
+            if (type === 'hint') return document.getElementById(prefix ? 'editVoiceHint' : 'voiceHint');
+            if (type === 'interim') return document.getElementById(prefix ? 'editInterimText' : 'interimText');
+            return null;
+        }
+
+        function getSelectedSpeechLanguage(scope) {
+            const selectId = scope === 'edit' ? 'editSpeechLanguageSelect' : 'speechLanguageSelect';
+            const select = document.getElementById(selectId);
+            return select && select.value ? select.value : 'en-IN';
+        }
+
+        function setVoiceUI(recording) {
+            const button = getVoiceElement('button');
+            const bar = getVoiceElement('bar');
+            const hint = getVoiceElement('hint');
+            const interim = getVoiceElement('interim');
+
+            if (button) {
+                button.textContent = recording ? 'Stop' : 'Mic';
+                button.classList.toggle('recording', recording);
+            }
+            if (bar) {
+                bar.classList.toggle('hidden', !recording);
+            }
+            if (hint) {
+                hint.textContent = recording ? 'Recording in progress. Tap Mic again to stop.' : 'Tap Mic, speak, then tap again to stop.';
+            }
+            if (interim && !recording) {
+                interim.textContent = 'Listening...';
             }
         }
 
         function forceStopVoice() {
             shouldRestart = false;
             isRecording = false;
-            try { recognition.stop(); } catch(e) {}
-            // Restore UI
-            const btn = document.getElementById('micBtn');
-            if (btn) {
-                btn.textContent = '🎙️';
-                btn.classList.remove('recording');
-                btn.style.background = '#fee2e2';
-                btn.style.color = '#dc2626';
+            if (recognition) {
+                try {
+                    recognition.stop();
+                } catch (error) {}
             }
-            document.getElementById('voicePreviewBar').style.display = 'none';
-            document.getElementById('voiceHint').textContent = '🎙️ Mic दबाएँ → बोलें → फिर Mic दबाएँ';
+            setVoiceUI(false);
         }
 
-        document.addEventListener('input', (e) => {
-            if (e.target.name === 'discussion') {
-                const words = e.target.value.trim() ? e.target.value.trim().split(/\s+/).length : 0;
-                document.getElementById('charCount').textContent = Math.min(words, 200);
+        document.addEventListener('input', (event) => {
+            if (event.target.id === 'discussionBox' || event.target.id === 'editDiscussionBox') {
+                const words = event.target.value.trim() ? event.target.value.trim().split(/\s+/).length : 0;
+                const targetId = event.target.id === 'discussionBox' ? 'charCount' : 'editCharCount';
+                document.getElementById(targetId).textContent = Math.min(words, 200);
             }
         });
     </script>
