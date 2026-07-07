@@ -240,7 +240,7 @@
                     <div class="form-field">
                         <div class="flex items-center justify-between mb-2">
                             <label class="form-label mb-0">Discussion / Description</label>
-                            <button type="button" id="micBtn" onclick="toggleVoiceTyping('discussionBox', 'form')" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
+                            <button type="button" id="micBtn" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Mic Language</label>
@@ -262,7 +262,7 @@
                         </div>
                         <textarea id="discussionBox" name="discussion" rows="4" maxlength="1000" placeholder="Type notes here or use the mic to speak" class="border border-gray-300"></textarea>
                         <p class="text-sm text-gray-500 mt-2 flex justify-between">
-                            <span id="voiceHint">Tap Mic, speak, then tap again to stop.</span>
+                            <span id="voiceHint">Press and hold Mic to record. Release to stop.</span>
                             <span><span id="charCount">0</span>/200</span>
                         </p>
                     </div>
@@ -431,7 +431,7 @@
                 <div class="form-field">
                     <div class="flex items-center justify-between mb-2">
                         <label class="form-label mb-0">Description / Discussion</label>
-                        <button type="button" id="editMicBtn" onclick="toggleVoiceTyping('editDiscussionBox', 'edit')" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
+                        <button type="button" id="editMicBtn" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Mic Language</label>
@@ -453,7 +453,7 @@
                     </div>
                     <textarea id="editDiscussionBox" rows="5" maxlength="1000" placeholder="Update description here or use the mic to speak"></textarea>
                     <p class="text-sm text-gray-500 mt-2 flex justify-between">
-                        <span id="editVoiceHint">Tap Mic, speak, then tap again to stop.</span>
+                        <span id="editVoiceHint">Press and hold Mic to record. Release to stop.</span>
                         <span><span id="editCharCount">0</span>/200</span>
                     </p>
                 </div>
@@ -480,6 +480,10 @@
         let waQueue = [];
         let waCurrentIndex = 0;
         const ADMIN_DELETE_CODE = 'admin2227';
+        let holdToTalkActive = false;
+        let holdPointerId = null;
+        let speechStartTimer = null;
+        let speechStartedAt = 0;
 
         const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzsYK9qtVWO5KNc_W_4zVzdktlL-sB3cUUswvBPFAxkssG10n36pwDteka2PM063GU/exec";
 
@@ -543,6 +547,7 @@
             renderBookList();
             checkExistingSession();
             setupSpeechRecognition();
+            initHoldToTalk();
         });
 
         function initFirebase() {
@@ -1251,6 +1256,7 @@
 
             recognition.onstart = function() {
                 isRecording = true;
+                speechStartedAt = Date.now();
                 const field = document.getElementById(activeVoiceFieldId);
                 savedText = field ? field.value : '';
                 setVoiceUI(true);
@@ -1308,33 +1314,122 @@
             };
         }
 
-        function toggleVoiceTyping(fieldId, scope) {
+        function initHoldToTalk() {
+            bindHoldToTalkButton('micBtn', 'discussionBox', 'form');
+            bindHoldToTalkButton('editMicBtn', 'editDiscussionBox', 'edit');
+            window.addEventListener('pointerup', handleGlobalHoldRelease);
+            window.addEventListener('pointercancel', handleGlobalHoldRelease);
+            window.addEventListener('blur', () => {
+                if (holdToTalkActive) {
+                    stopHoldToTalk();
+                }
+            });
+        }
+
+        function bindHoldToTalkButton(buttonId, fieldId, scope) {
+            const button = document.getElementById(buttonId);
+            if (!button) {
+                return;
+            }
+
+            button.addEventListener('pointerdown', (event) => {
+                if (event.button !== undefined && event.button !== 0) {
+                    return;
+                }
+
+                event.preventDefault();
+                startHoldToTalk(button, event.pointerId, fieldId, scope);
+            });
+
+            button.addEventListener('pointerup', (event) => {
+                if (holdToTalkActive && holdPointerId === event.pointerId) {
+                    event.preventDefault();
+                    stopHoldToTalk();
+                }
+            });
+
+            button.addEventListener('pointerleave', (event) => {
+                if (holdToTalkActive && holdPointerId === event.pointerId) {
+                    stopHoldToTalk();
+                }
+            });
+
+            button.addEventListener('pointercancel', (event) => {
+                if (holdToTalkActive && holdPointerId === event.pointerId) {
+                    stopHoldToTalk();
+                }
+            });
+
+            button.addEventListener('contextmenu', (event) => event.preventDefault());
+        }
+
+        function startHoldToTalk(button, pointerId, fieldId, scope) {
             if (!recognition) {
                 showToast('Voice typing ke liye Chrome use karein.', 'warning');
                 return;
             }
 
-            if (isRecording && activeVoiceFieldId === fieldId) {
-                shouldRestart = false;
-                forceStopVoice();
-                return;
+            if (holdToTalkActive) {
+                stopHoldToTalk();
             }
 
-            if (isRecording) {
-                forceStopVoice();
-            }
-
+            holdToTalkActive = true;
+            holdPointerId = pointerId;
             activeVoiceFieldId = fieldId;
             activeVoiceScope = scope;
             shouldRestart = true;
             savedText = document.getElementById(fieldId).value;
             recognition.lang = getSelectedSpeechLanguage(scope);
+            speechStartedAt = 0;
 
-            try {
-                recognition.start();
-            } catch (error) {
-                console.error(error);
+            if (button.setPointerCapture) {
+                try {
+                    button.setPointerCapture(pointerId);
+                } catch (error) {}
             }
+
+            clearTimeout(speechStartTimer);
+            speechStartTimer = setTimeout(() => {
+                if (!holdToTalkActive) {
+                    return;
+                }
+
+                try {
+                    recognition.start();
+                } catch (error) {
+                    console.error(error);
+                    holdToTalkActive = false;
+                    holdPointerId = null;
+                }
+            }, 120);
+
+            setVoiceUI(true, true);
+        }
+
+        function stopHoldToTalk() {
+            clearTimeout(speechStartTimer);
+            speechStartTimer = null;
+            holdToTalkActive = false;
+            holdPointerId = null;
+            shouldRestart = false;
+
+            if (isRecording || speechStartedAt) {
+                forceStopVoice();
+            } else {
+                setVoiceUI(false, false);
+            }
+        }
+
+        function handleGlobalHoldRelease(event) {
+            if (holdToTalkActive && (holdPointerId === null || holdPointerId === event.pointerId)) {
+                stopHoldToTalk();
+            }
+        }
+
+        function toggleVoiceTyping(fieldId, scope) {
+            const buttonId = scope === 'edit' ? 'editMicBtn' : 'micBtn';
+            const button = document.getElementById(buttonId);
+            startHoldToTalk(button, 1, fieldId, scope);
         }
 
         function getVoiceElement(type) {
@@ -1352,21 +1447,23 @@
             return select && select.value ? select.value : 'en-IN';
         }
 
-        function setVoiceUI(recording) {
+        function setVoiceUI(recording, isHoldActive = holdToTalkActive) {
             const button = getVoiceElement('button');
             const bar = getVoiceElement('bar');
             const hint = getVoiceElement('hint');
             const interim = getVoiceElement('interim');
 
             if (button) {
-                button.textContent = recording ? 'Stop' : 'Mic';
+                button.textContent = recording ? 'Release' : 'Mic';
                 button.classList.toggle('recording', recording);
             }
             if (bar) {
                 bar.classList.toggle('hidden', !recording);
             }
             if (hint) {
-                hint.textContent = recording ? 'Recording in progress. Tap Mic again to stop.' : 'Tap Mic, speak, then tap again to stop.';
+                hint.textContent = recording
+                    ? (isHoldActive ? 'Listening... keep holding the Mic button.' : 'Recording in progress.')
+                    : 'Press and hold Mic to record. Release to stop.';
             }
             if (interim && !recording) {
                 interim.textContent = 'Listening...';
@@ -1376,12 +1473,13 @@
         function forceStopVoice() {
             shouldRestart = false;
             isRecording = false;
+            speechStartedAt = 0;
             if (recognition) {
                 try {
                     recognition.stop();
                 } catch (error) {}
             }
-            setVoiceUI(false);
+            setVoiceUI(false, false);
         }
 
         document.addEventListener('input', (event) => {
