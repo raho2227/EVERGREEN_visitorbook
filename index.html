@@ -1877,7 +1877,8 @@
                 await refreshWhatsAppStatus();
                 if (hasConfiguredWhatsAppImage()) {
                     if (latestWhatsAppStatus.status !== 'connected') {
-                        throw new Error('Image bhejne ke liye WhatsApp session Connected hona chahiye. Pehle QR scan karke connect karo.');
+                        openWhatsAppWebForConnect();
+                        throw new Error('Image bhejne ke liye WhatsApp session Connected hona chahiye. WhatsApp Web khol diya hai, QR scan karke connect karo.');
                     }
 
                     await fetchJson(getWhatsAppApiUrl('/send'), {
@@ -2093,6 +2094,14 @@
                 success: true,
                 mode: 'direct-chat'
             };
+        }
+
+        function openWhatsAppWebForConnect() {
+            const popup = window.open('https://web.whatsapp.com/', '_blank');
+            if (!popup) {
+                throw new Error('WhatsApp Web popup block ho gaya. Browser me popups allow karo.');
+            }
+            return popup;
         }
 
         function getExportRows(list) {
