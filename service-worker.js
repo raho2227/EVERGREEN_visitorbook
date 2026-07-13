@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visitor-book-v5';
+const CACHE_NAME = 'visitor-book-v6';
 
 // URLs to cache for offline use
 const urlsToCache = [
