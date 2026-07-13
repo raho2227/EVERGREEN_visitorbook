@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visitor-book-v6';
+const CACHE_NAME = 'visitor-book-v7';
 
 // URLs to cache for offline use
 const urlsToCache = [
@@ -24,6 +24,13 @@ self.addEventListener('install', event => {
 
 // Fetch event - serving from cache or network
 self.addEventListener('fetch', event => {
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request)
       .then(response => {

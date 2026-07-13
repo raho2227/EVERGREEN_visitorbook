@@ -649,6 +649,7 @@
         let waQueue = [];
         let waCurrentIndex = 0;
         let waIsSending = false;
+        let waSendWatchdogTimer = null;
         let latestWhatsAppStatus = {
             status: 'connecting',
             detail: 'Checking WhatsApp session...',
@@ -1905,6 +1906,14 @@
             }
 
             waIsSending = true;
+            if (waSendWatchdogTimer) {
+                clearTimeout(waSendWatchdogTimer);
+            }
+            waSendWatchdogTimer = setTimeout(() => {
+                waIsSending = false;
+                updateWhatsAppUI();
+                showToast('WhatsApp send reset kiya gaya because request bahut der tak pending tha.', 'warning');
+            }, 25000);
             updateWhatsAppUI();
 
             const visitor = waQueue[waCurrentIndex];
@@ -1917,7 +1926,7 @@
                     throw new Error(`Invalid number for ${visitor.visitorName || 'visitor'}.`);
                 }
 
-                await fetchJson(getWhatsAppApiUrl('/send'), {
+                const sendResult = await fetchJson(getWhatsAppApiUrl('/send'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     timeoutMs: 20000,
@@ -1928,6 +1937,14 @@
                         dedupeKey: `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`
                     })
                 });
+
+                if (!sendResult || sendResult.success !== true) {
+                    if (sendResult && sendResult.reason === 'CLIENT_OFFLINE') {
+                        throw new Error('WhatsApp session connected nahi hai. Pehle QR scan karke connect karo.');
+                    }
+                    throw new Error('WhatsApp message send nahi hua.');
+                }
+
                 showToast('WhatsApp message successfully send ho gaya.', 'success');
 
                 waCurrentIndex++;
@@ -1939,6 +1956,10 @@
                     showToast(error.message || 'WhatsApp send failed.', 'warning');
                 }
             } finally {
+                if (waSendWatchdogTimer) {
+                    clearTimeout(waSendWatchdogTimer);
+                    waSendWatchdogTimer = null;
+                }
                 waIsSending = false;
                 updateWhatsAppUI();
             }
