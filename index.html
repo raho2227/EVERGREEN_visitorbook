@@ -1875,9 +1875,11 @@
                 }
 
                 await refreshWhatsAppStatus();
-                const shouldSendRealMedia = hasConfiguredWhatsAppMedia() && latestWhatsAppStatus.status === 'connected';
+                if (hasConfiguredWhatsAppImage()) {
+                    if (latestWhatsAppStatus.status !== 'connected') {
+                        throw new Error('Image bhejne ke liye WhatsApp session Connected hona chahiye. Pehle QR scan karke connect karo.');
+                    }
 
-                if (shouldSendRealMedia) {
                     await fetchJson(getWhatsAppApiUrl('/send'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -1888,12 +1890,9 @@
                             dedupeKey: `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`
                         })
                     });
-                    showToast('Image/document WhatsApp par successfully send ho gaya.', 'success');
+                    showToast('Image with text and links WhatsApp par successfully send ho gaya.', 'success');
                 } else {
                     openDirectWhatsApp(phone, message);
-                    if (hasConfiguredWhatsAppMedia()) {
-                        showToast('WhatsApp session connected nahi tha, isliye image file ke badle media link message me bheja gaya.', 'warning');
-                    }
                 }
 
                 waCurrentIndex++;
@@ -2061,15 +2060,6 @@
                 });
             }
 
-            if (whatsappSettings.welcomeDocumentUrl || whatsappSettings.welcomeDocumentData) {
-                attachments.push({
-                    type: 'document',
-                    fileName: whatsappSettings.welcomeDocumentName || 'welcome-document',
-                    url: whatsappSettings.welcomeDocumentUrl || '',
-                    dataUrl: whatsappSettings.welcomeDocumentData || ''
-                });
-            }
-
             return attachments;
         }
 
@@ -2079,19 +2069,14 @@
             if (whatsappSettings.welcomeImageUrl) {
                 extras.push(`Image: ${whatsappSettings.welcomeImageUrl}`);
             }
-            if (whatsappSettings.welcomeDocumentUrl) {
-                extras.push(`Document: ${whatsappSettings.welcomeDocumentUrl}`);
-            }
 
             return extras;
         }
 
-        function hasConfiguredWhatsAppMedia() {
+        function hasConfiguredWhatsAppImage() {
             return Boolean(
                 whatsappSettings.welcomeImageData ||
-                whatsappSettings.welcomeImageUrl ||
-                whatsappSettings.welcomeDocumentData ||
-                whatsappSettings.welcomeDocumentUrl
+                whatsappSettings.welcomeImageUrl
             );
         }
 
