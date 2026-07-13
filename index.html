@@ -691,6 +691,7 @@
         let holdPointerId = null;
         let speechStartTimer = null;
         let speechStartedAt = 0;
+        const HOSTED_APP_URL = 'http://127.0.0.1:3001/index.html';
         const WHATSAPP_API_BASE = `${window.location.protocol === 'file:' ? 'http://127.0.0.1:3001' : `${window.location.protocol}//${window.location.hostname}:3001`}/api/whatsapp`;
 
         const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzsYK9qtVWO5KNc_W_4zVzdktlL-sB3cUUswvBPFAxkssG10n36pwDteka2PM063GU/exec";
@@ -760,6 +761,7 @@
             initHoldToTalk();
             renderWhatsAppSettings();
             initWhatsAppStatusMonitor();
+            ensureHostedMode();
         });
 
         async function initFirebase() {
@@ -1193,6 +1195,11 @@
                     timeoutError.code = 'REQUEST_TIMEOUT';
                     throw timeoutError;
                 }
+                if (error instanceof TypeError) {
+                    const networkError = new Error('Backend se connection nahi ban raha. App ko http://127.0.0.1:3001/index.html se kholo aur npm start chalao.');
+                    networkError.code = 'BACKEND_UNREACHABLE';
+                    throw networkError;
+                }
                 throw error;
             } finally {
                 clearTimeout(timeoutId);
@@ -1212,6 +1219,24 @@
                 throw wrappedError;
             }
             return payload;
+        }
+
+        async function ensureHostedMode() {
+            if (window.location.protocol !== 'file:') {
+                return;
+            }
+
+            try {
+                await fetchJson(`${WHATSAPP_API_BASE}/status`, { timeoutMs: 1500 });
+                window.location.replace(HOSTED_APP_URL);
+            } catch (error) {
+                console.warn('Hosted mode check failed:', error);
+                const footerStatus = document.getElementById('footerStatus');
+                if (footerStatus) {
+                    footerStatus.textContent = 'Run npm start and open http://127.0.0.1:3001/index.html';
+                }
+                showToast('Ye file mode me khuli hai. Backend features ke liye npm start chalao aur http://127.0.0.1:3001/index.html kholo.', 'warning');
+            }
         }
 
         function initWhatsAppStatusMonitor() {
@@ -1855,14 +1880,14 @@
             const visitor = waQueue[waCurrentIndex];
             if (sendButton) {
                 sendButton.disabled = waIsSending;
-                sendButton.innerHTML = `${waIsSending ? 'Opening...' : 'Send Message'} <span id="waProgress"></span>`;
+                sendButton.innerHTML = `${waIsSending ? 'Sending...' : 'Send Message'} <span id="waProgress"></span>`;
             }
             document.getElementById('waCurrentName').textContent = visitor.visitorName || 'Guest';
             document.getElementById('waCurrentPhone').textContent = visitor.phone || '';
             document.getElementById('waProgress').textContent = `(${waCurrentIndex + 1}/${waQueue.length})`;
             document.getElementById('waQueueStatus').textContent = waIsSending
-                ? `Opening WhatsApp for ${waCurrentIndex + 1} of ${waQueue.length}...`
-                : `${waQueue.length} visitors in queue. Direct WhatsApp send mode active.`;
+                ? `Sending WhatsApp for ${waCurrentIndex + 1} of ${waQueue.length}...`
+                : `${waQueue.length} visitors in queue.`;
             if (skipButton) {
                 skipButton.disabled = waIsSending;
                 skipButton.classList.toggle('opacity-50', waIsSending);
@@ -1896,33 +1921,23 @@
                     throw new Error(`Invalid number for ${visitor.visitorName || 'visitor'}.`);
                 }
 
-                await refreshWhatsAppStatus();
-                if (hasConfiguredWhatsAppImage()) {
-                    if (latestWhatsAppStatus.status !== 'connected') {
-                        openWhatsAppWebForConnect();
-                        throw new Error('Image bhejne ke liye WhatsApp session Connected hona chahiye. WhatsApp Web khol diya hai, QR scan karke connect karo.');
-                    }
-
-                    await fetchJson(getWhatsAppApiUrl('/send'), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        timeoutMs: 12000,
-                        body: JSON.stringify({
-                            phone,
-                            message: buildWhatsAppMessage(message),
-                            attachments: buildWhatsAppAttachments(message),
-                            dedupeKey: `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`
-                        })
-                    });
-                    showToast('Image with text and links WhatsApp par successfully send ho gaya.', 'success');
-                } else {
-                    openDirectWhatsApp(phone, message);
-                }
+                await fetchJson(getWhatsAppApiUrl('/send'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    timeoutMs: 20000,
+                    body: JSON.stringify({
+                        phone,
+                        message: buildWhatsAppMessage(message),
+                        attachments: buildWhatsAppAttachments(message),
+                        dedupeKey: `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`
+                    })
+                });
+                showToast('WhatsApp message successfully send ho gaya.', 'success');
 
                 waCurrentIndex++;
             } catch (error) {
                 console.error('WhatsApp send error:', error);
-                showToast(error.message, 'warning');
+                showToast(error.message || 'WhatsApp send failed.', 'warning');
             } finally {
                 waIsSending = false;
                 updateWhatsAppUI();
