@@ -1175,7 +1175,29 @@
         }
 
         async function fetchJson(url, options = {}) {
-            const response = await fetch(url, options);
+            const timeoutMs = typeof options.timeoutMs === 'number' ? options.timeoutMs : 6000;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+            const fetchOptions = {
+                ...options,
+                signal: controller.signal
+            };
+            delete fetchOptions.timeoutMs;
+
+            let response;
+            try {
+                response = await fetch(url, fetchOptions);
+            } catch (error) {
+                if (error && error.name === 'AbortError') {
+                    const timeoutError = new Error('WhatsApp request timeout. Backend ya session respond nahi kar raha.');
+                    timeoutError.code = 'REQUEST_TIMEOUT';
+                    throw timeoutError;
+                }
+                throw error;
+            } finally {
+                clearTimeout(timeoutId);
+            }
+
             let payload = null;
             try {
                 payload = await response.json();
@@ -1220,10 +1242,10 @@
 
         async function refreshWhatsAppStatus() {
             try {
-                const status = await fetchJson(getWhatsAppApiUrl('/status'));
+                const status = await fetchJson(getWhatsAppApiUrl('/status'), { timeoutMs: 2500 });
                 renderWhatsAppConnectionStatus(status);
                 if (status.qrAvailable) {
-                    const qrPayload = await fetchJson(getWhatsAppApiUrl('/qr'));
+                    const qrPayload = await fetchJson(getWhatsAppApiUrl('/qr'), { timeoutMs: 2500 });
                     updateWhatsAppQr(qrPayload.qrDataUrl);
                 } else {
                     updateWhatsAppQr('');
@@ -1884,6 +1906,7 @@
                     await fetchJson(getWhatsAppApiUrl('/send'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
+                        timeoutMs: 12000,
                         body: JSON.stringify({
                             phone,
                             message: buildWhatsAppMessage(message),
@@ -1900,10 +1923,10 @@
             } catch (error) {
                 console.error('WhatsApp send error:', error);
                 showToast(error.message, 'warning');
+            } finally {
+                waIsSending = false;
+                updateWhatsAppUI();
             }
-
-            waIsSending = false;
-            updateWhatsAppUI();
         }
 
         function skipWhatsApp() {
