@@ -1874,11 +1874,29 @@
                     throw new Error(`Invalid number for ${visitor.visitorName || 'visitor'}.`);
                 }
 
-                openDirectWhatsApp(phone, message);
-                waCurrentIndex++;
-                if (whatsappSettings.welcomeImageUrl || whatsappSettings.welcomeDocumentUrl) {
-                    showToast('Message open ho gaya. Image/document link bhi message me add kar diya gaya hai.', 'info');
+                await refreshWhatsAppStatus();
+                const shouldSendRealMedia = hasConfiguredWhatsAppMedia() && latestWhatsAppStatus.status === 'connected';
+
+                if (shouldSendRealMedia) {
+                    await fetchJson(getWhatsAppApiUrl('/send'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            phone,
+                            message: buildWhatsAppMessage(message),
+                            attachments: buildWhatsAppAttachments(message),
+                            dedupeKey: `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`
+                        })
+                    });
+                    showToast('Image/document WhatsApp par successfully send ho gaya.', 'success');
+                } else {
+                    openDirectWhatsApp(phone, message);
+                    if (hasConfiguredWhatsAppMedia()) {
+                        showToast('WhatsApp session connected nahi tha, isliye image file ke badle media link message me bheja gaya.', 'warning');
+                    }
                 }
+
+                waCurrentIndex++;
             } catch (error) {
                 console.error('WhatsApp send error:', error);
                 showToast(error.message, 'warning');
@@ -2066,6 +2084,15 @@
             }
 
             return extras;
+        }
+
+        function hasConfiguredWhatsAppMedia() {
+            return Boolean(
+                whatsappSettings.welcomeImageData ||
+                whatsappSettings.welcomeImageUrl ||
+                whatsappSettings.welcomeDocumentData ||
+                whatsappSettings.welcomeDocumentUrl
+            );
         }
 
         function openDirectWhatsApp(phone, message) {
