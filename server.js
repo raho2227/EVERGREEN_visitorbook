@@ -13,6 +13,7 @@ const AUTH_DIR = path.join(DATA_DIR, '.wwebjs_auth');
 const LOG_DIR = path.join(ROOT_DIR, 'logs');
 const LOG_FILE = path.join(LOG_DIR, 'whatsapp-debug.log');
 const STATE_FILE = path.join(DATA_DIR, 'whatsapp-state.json');
+const WELCOME_IMAGE_PATH = path.join(ROOT_DIR, 'public', 'assets', 'welcome.jpg');
 const RECENT_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
 const RETRY_DELAYS_MS = [1500, 4000, 8000];
 const CHROME_CANDIDATES = [
@@ -171,6 +172,57 @@ async function getMediaFromAttachment(attachment) {
   throw new Error('Attachment requires either dataUrl or url');
 }
 
+function getWelcomeImageAttachment() {
+  if (!fs.existsSync(WELCOME_IMAGE_PATH)) {
+    return null;
+  }
+
+  return {
+    type: 'image',
+    fileName: path.basename(WELCOME_IMAGE_PATH),
+    filePath: WELCOME_IMAGE_PATH
+  };
+}
+
+async function getMediaForSend(attachment) {
+  if (attachment?.filePath) {
+    return MessageMedia.fromFilePath(attachment.filePath);
+  }
+
+  return getMediaFromAttachment(attachment);
+}
+
+async function sendImageWithCaptionFallback(chatId, imageAttachment, text, sentIds) {
+  const imageMedia = await getMediaForSend(imageAttachment);
+
+  try {
+    const result = await client.sendMessage(chatId, imageMedia, {
+      caption: text || undefined
+    });
+    sentIds.push(result?.id?._serialized || null);
+    return { captionIncluded: true, sentTextSeparately: false };
+  } catch (error) {
+    logWhatsAppOperation({
+      phone: chatId,
+      messageType: 'image',
+      success: false,
+      duplicatePrevented: false,
+      errorStack: error.stack || error.message || String(error),
+      note: 'Caption send failed, retrying with image then text fallback'
+    });
+
+    const imageOnlyResult = await client.sendMessage(chatId, imageMedia);
+    sentIds.push(imageOnlyResult?.id?._serialized || null);
+
+    if (text) {
+      const textResult = await client.sendMessage(chatId, text);
+      sentIds.push(textResult?.id?._serialized || null);
+    }
+
+    return { captionIncluded: false, sentTextSeparately: Boolean(text) };
+  }
+}
+
 function isTransientError(error) {
   const text = `${error?.name || ''} ${error?.message || ''} ${error?.stack || ''}`.toLowerCase();
   return [
@@ -238,16 +290,29 @@ async function performSend(payload) {
 
   const text = String(payload.message || '').trim();
   const attachments = Array.isArray(payload.attachments) ? payload.attachments : [];
-  const imageAttachment = attachments.find((attachment) => attachment.type === 'image');
+  const imageAttachment = attachments.find((attachment) => attachment.type === 'image') || getWelcomeImageAttachment();
   const documentAttachments = attachments.filter((attachment) => attachment.type === 'document');
   const sentIds = [];
+  let imageSendResult = null;
 
   if (imageAttachment) {
-    const imageMedia = await getMediaFromAttachment(imageAttachment);
-    const result = await client.sendMessage(chatId, imageMedia, {
-      caption: text || undefined
-    });
-    sentIds.push(result?.id?._serialized || null);
+    try {
+      imageSendResult = await sendImageWithCaptionFallback(chatId, imageAttachment, text, sentIds);
+    } catch (error) {
+      logWhatsAppOperation({
+        phone,
+        messageType: 'image',
+        success: false,
+        duplicatePrevented: false,
+        errorStack: error.stack || error.message || String(error),
+        note: imageAttachment.filePath ? 'Configured welcome image failed, continuing with text message' : 'Requested image failed, continuing with text message'
+      });
+
+      if (text) {
+        const textResult = await client.sendMessage(chatId, text);
+        sentIds.push(textResult?.id?._serialized || null);
+      }
+    }
   } else if (text) {
     const result = await client.sendMessage(chatId, text);
     sentIds.push(result?.id?._serialized || null);
@@ -267,7 +332,7 @@ async function performSend(payload) {
     sentIds: sentIds.filter(Boolean),
     messageType: [
       imageAttachment ? 'image' : null,
-      text && !imageAttachment ? 'text' : null,
+      text && (!imageAttachment || imageSendResult?.sentTextSeparately) ? 'text' : null,
       documentAttachments.length ? 'document' : null
     ].filter(Boolean).join('+') || 'text'
   };
