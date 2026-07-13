@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visitor-book-v2';
+const CACHE_NAME = 'visitor-book-v5';
 
 // URLs to cache for offline use
 const urlsToCache = [
@@ -6,7 +6,8 @@ const urlsToCache = [
   './pwa-visitor-book-landscape-fixed (1).html',
   './manifest.json',
   './icon.svg',
-  'https://cdn.tailwindcss.com'
+  'https://cdn.tailwindcss.com',
+  'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js'
 ];
 
 // Install event - caching core assets

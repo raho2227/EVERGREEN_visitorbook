@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -13,12 +14,14 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <style>
         * {
             box-sizing: border-box;
         }
 
-        html, body {
+        html,
+        body {
             margin: 0;
             min-height: 100%;
             font-family: "Segoe UI", sans-serif;
@@ -31,7 +34,9 @@
             min-height: 100vh;
         }
 
-        input, select, textarea {
+        input,
+        select,
+        textarea {
             width: 100%;
         }
 
@@ -81,18 +86,39 @@
         }
 
         @keyframes slideIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         @keyframes wave {
-            0%, 100% { height: 6px; }
-            50% { height: 22px; }
+
+            0%,
+            100% {
+                height: 6px;
+            }
+
+            50% {
+                height: 22px;
+            }
         }
 
         @keyframes micPulse {
-            0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28); }
-            50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0.12); }
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28);
+            }
+
+            50% {
+                box-shadow: 0 0 0 10px rgba(220, 38, 38, 0.12);
+            }
         }
 
         .recording {
@@ -102,27 +128,46 @@
         }
     </style>
 </head>
+
 <body>
     <div id="exhibitionPage" class="min-h-screen bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 p-4 md:p-8">
         <div class="max-w-7xl mx-auto grid gap-6 lg:grid-cols-[420px,1fr]">
             <div class="bg-white rounded-3xl shadow-2xl p-6 md:p-8">
                 <h1 class="text-4xl font-black text-gray-900 mb-2">Evergreen</h1>
-                <p class="text-gray-600 mb-8">Create ya open kisi bhi year ka visitor book. Jo book ek device par banegi, woh sab devices par real time dikh jayegi.</p>
+                <p class="text-gray-600 mb-8">Create ya open kisi bhi year ka visitor book. Jo book ek device par
+                    banegi, woh sab devices par real time dikh jayegi.</p>
 
                 <form id="exhibitionForm" onsubmit="startExhibition(event)" class="space-y-5">
                     <div class="form-field">
                         <label class="form-label">State / Exhibition Name *</label>
-                        <input type="text" id="exhibitionName" required placeholder="Delhi" class="border border-gray-300">
+                        <input type="text" id="exhibitionName" required placeholder="Delhi"
+                            class="border border-gray-300">
                     </div>
                     <div class="form-field">
                         <label class="form-label">Year *</label>
-                        <input type="number" id="exhibitionYear" required placeholder="2025" min="2020" max="2099" class="border border-gray-300">
+                        <input type="number" id="exhibitionYear" required placeholder="2025" min="2020" max="2099"
+                            class="border border-gray-300">
                     </div>
-                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Open Visitor Book</button>
+                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Open
+                        Visitor Book</button>
                 </form>
 
                 <div class="mt-6 pt-6 border-t">
-                    <button onclick="openHandlerModal()" class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Handlers</button>
+                    <button onclick="openHandlerModal()"
+                        class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Handlers</button>
+                    <button onclick="openSectorModal()"
+                        class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200 mt-3">Sectors</button>
+                </div>
+
+                <div class="mt-6 pt-6 border-t space-y-3">
+                    <h3 class="text-lg font-black text-gray-900">Export All Exhibition Data</h3>
+                    <button onclick="exportAllExhibitions()"
+                        class="btn-primary w-full bg-emerald-600 text-white hover:bg-emerald-700">Export All</button>
+                    <button onclick="triggerGlobalImport()"
+                        class="btn-primary w-full bg-amber-500 text-white hover:bg-amber-600">Import Excel</button>
+                    <input type="file" id="globalImportFile" accept=".xlsx,.xls" class="hidden"
+                        onchange="handleGlobalImport(event)">
+                    <div id="importSummary" class="hidden rounded-xl bg-gray-50 p-4 text-sm text-gray-700"></div>
                 </div>
             </div>
 
@@ -130,15 +175,19 @@
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
                     <div>
                         <h2 class="text-3xl font-black text-gray-900">All Visitor Books</h2>
-                        <p class="text-gray-600">Delhi 2025 jaisi saari books yahan sab devices me dikhenगी. Card par click karke poora book kholo.</p>
+                        <p class="text-gray-600">Delhi 2025 jaisi saari books yahan sab devices me dikhenगी. Card par
+                            click karke poora book kholo.</p>
                     </div>
-                    <div class="text-sm font-semibold text-blue-700 bg-blue-50 px-4 py-2 rounded-full inline-flex items-center gap-2">
+                    <div
+                        class="text-sm font-semibold text-blue-700 bg-blue-50 px-4 py-2 rounded-full inline-flex items-center gap-2">
                         <span id="bookSyncState">Live Sync Ready</span>
                     </div>
                 </div>
 
                 <div id="bookList" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <div class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-6 text-center text-blue-700 font-semibold">Loading visitor books...</div>
+                    <div
+                        class="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 p-6 text-center text-blue-700 font-semibold">
+                        Loading visitor books...</div>
                 </div>
             </div>
         </div>
@@ -151,23 +200,30 @@
                 <p class="text-blue-100" id="headerYear">2025</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <div id="statusBadge" class="px-3 py-2 rounded-full text-sm font-semibold bg-emerald-500 text-white">Online</div>
-                <button onclick="switchTab('form')" id="formTab" class="btn-primary bg-white text-blue-700 hover:bg-blue-50 px-4">Add</button>
-                <button onclick="switchTab('list')" id="listTab" class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">List</button>
-                <button onclick="switchTab('whatsapp')" id="whatsappTab" class="btn-primary bg-green-500 text-white hover:bg-green-600 px-4">WhatsApp</button>
-                <button onclick="exportCSV()" class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">CSV</button>
-                <button onclick="goBackToExhibition()" class="btn-primary bg-white/20 text-white hover:bg-white/30 px-4">Home</button>
+                <div id="statusBadge" class="px-3 py-2 rounded-full text-sm font-semibold bg-emerald-500 text-white">
+                    Online</div>
+                <button onclick="switchTab('form')" id="formTab"
+                    class="btn-primary bg-white text-blue-700 hover:bg-blue-50 px-4">Add</button>
+                <button onclick="switchTab('list')" id="listTab"
+                    class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">List</button>
+                <button onclick="switchTab('whatsapp')" id="whatsappTab"
+                    class="btn-primary bg-green-500 text-white hover:bg-green-600 px-4">WhatsApp</button>
+                <button onclick="exportCSV()"
+                    class="btn-primary bg-blue-500 text-white hover:bg-blue-600 px-4">CSV</button>
+                <button onclick="goBackToExhibition()"
+                    class="btn-primary bg-white/20 text-white hover:bg-white/30 px-4">Home</button>
             </div>
         </div>
     </header>
 
     <main class="overflow-y-auto">
-        <div id="formTab_content" class="max-w-7xl mx-auto p-4 md:p-6">
+        <div id="formTab_content" class="hidden max-w-7xl mx-auto p-4 md:p-6">
             <div class="bg-white rounded-2xl shadow-md p-6 md:p-8">
                 <div class="flex items-center justify-between gap-4 mb-6">
                     <div>
                         <h2 class="text-3xl font-black text-gray-900">Register Visitor</h2>
-                        <p class="text-gray-600">Current book: <span id="currentBookBadge" class="font-bold text-blue-700"></span></p>
+                        <p class="text-gray-600">Current book: <span id="currentBookBadge"
+                                class="font-bold text-blue-700"></span></p>
                     </div>
                 </div>
 
@@ -175,18 +231,21 @@
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">Date *</label>
-                            <input type="date" id="visitDate" readonly class="bg-gray-100 cursor-not-allowed border border-gray-300">
+                            <input type="date" id="visitDate" readonly
+                                class="bg-gray-100 cursor-not-allowed border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">Name *</label>
-                            <input type="text" name="visitorName" required placeholder="Full name" class="border border-gray-300">
+                            <input type="text" name="visitorName" required placeholder="Full name"
+                                class="border border-gray-300">
                         </div>
                     </div>
 
                     <div class="form-grid">
                         <div class="form-field">
-                            <label class="form-label">Business *</label>
-                            <input type="text" name="businessName" required placeholder="Business" class="border border-gray-300">
+                            <label class="form-label">Shop Name *</label>
+                            <input type="text" name="shopName" required placeholder="Shop Name"
+                                class="border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">Address</label>
@@ -197,7 +256,8 @@
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">State *</label>
-                            <select name="state" id="stateSelect" required onchange="updateCities('stateSelect','citySelect')" class="border border-gray-300">
+                            <select name="state" id="stateSelect" required
+                                onchange="updateCities('stateSelect','citySelect')" class="border border-gray-300">
                                 <option value="">Select State</option>
                             </select>
                         </div>
@@ -212,7 +272,8 @@
                     <div class="form-grid">
                         <div class="form-field">
                             <label class="form-label">Phone *</label>
-                            <input type="tel" name="phone" required pattern="\d{10}" placeholder="10 digits" class="border border-gray-300">
+                            <input type="tel" name="phone" required pattern="\d{10}" placeholder="10 digits"
+                                class="border border-gray-300">
                         </div>
                         <div class="form-field">
                             <label class="form-label">Handler *</label>
@@ -224,6 +285,12 @@
 
                     <div class="form-grid">
                         <div class="form-field">
+                            <label class="form-label">Sector</label>
+                            <select name="sector" id="sectorSelect" class="border border-gray-300">
+                                <option value="">Select Sector</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
                             <label class="form-label">Priority</label>
                             <select name="priority" class="border border-gray-300">
                                 <option value="">Not Set</option>
@@ -233,14 +300,17 @@
                             </select>
                         </div>
                         <div class="form-field flex items-end">
-                            <button type="button" onclick="openHandlerModal()" class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Add Handler</button>
+                            <button type="button" onclick="openSectorModal()"
+                                class="btn-primary w-full bg-gray-100 text-gray-900 hover:bg-gray-200">Add
+                                Sector</button>
                         </div>
                     </div>
 
                     <div class="form-field">
                         <div class="flex items-center justify-between mb-2">
                             <label class="form-label mb-0">Discussion / Description</label>
-                            <button type="button" id="micBtn" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
+                            <button type="button" id="micBtn"
+                                class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Mic Language</label>
@@ -249,25 +319,34 @@
                                 <option value="hi-IN">Hindi</option>
                             </select>
                         </div>
-                        <div id="voicePreviewBar" class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
+                        <div id="voicePreviewBar"
+                            class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
                             <div class="flex items-center gap-3">
                                 <div class="flex items-center gap-1 h-6">
-                                    <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out infinite;"></span>
-                                    <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .15s infinite;"></span>
-                                    <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out .3s infinite;"></span>
-                                    <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .45s infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-300"
+                                        style="animation:wave .8s ease-in-out infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-200"
+                                        style="animation:wave .8s ease-in-out .15s infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-300"
+                                        style="animation:wave .8s ease-in-out .3s infinite;"></span>
+                                    <span class="w-1 rounded bg-blue-200"
+                                        style="animation:wave .8s ease-in-out .45s infinite;"></span>
                                 </div>
                                 <span id="interimText" class="text-blue-100 text-sm italic flex-1">Listening...</span>
                             </div>
                         </div>
-                        <textarea id="discussionBox" name="discussion" rows="4" maxlength="1000" placeholder="Type notes here or use the mic to speak" class="border border-gray-300"></textarea>
+                        <textarea id="discussionBox" name="discussion" rows="4" maxlength="1000"
+                            placeholder="Type notes here or use the mic to speak"
+                            class="border border-gray-300"></textarea>
                         <p class="text-sm text-gray-500 mt-2 flex justify-between">
                             <span id="voiceHint">Press and hold Mic to record. Release to stop.</span>
                             <span><span id="charCount">0</span>/200</span>
                         </p>
                     </div>
 
-                    <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-lg">Save Visitor</button>
+                    <button type="submit"
+                        class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700 text-lg">Save
+                        Visitor</button>
                 </form>
             </div>
         </div>
@@ -280,12 +359,15 @@
                 </div>
 
                 <div class="p-4 border-b bg-gray-50 space-y-3">
-                    <input type="text" id="searchBox" placeholder="Search by name, phone, city..." class="px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
+                    <input type="text" id="searchBox" placeholder="Search by name, phone, state, city..."
+                        class="px-4 py-3 border-2 border-gray-300 rounded-lg" onkeyup="filterVisitors()">
                     <div class="form-grid">
-                        <select id="handlerFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg" onchange="filterVisitors()">
+                        <select id="handlerFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg"
+                            onchange="filterVisitors()">
                             <option value="">All Handlers</option>
                         </select>
-                        <select id="priorityFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg" onchange="filterVisitors()">
+                        <select id="priorityFilter" class="px-4 py-3 border-2 border-gray-300 rounded-lg"
+                            onchange="filterVisitors()">
                             <option value="">All Priority</option>
                             <option value="High">High</option>
                             <option value="Medium">Medium</option>
@@ -300,8 +382,9 @@
                             <tr>
                                 <th class="px-4 py-3 text-left font-bold">Date</th>
                                 <th class="px-4 py-3 text-left font-bold">Name</th>
-                                <th class="px-4 py-3 text-left font-bold">Business</th>
+                                <th class="px-4 py-3 text-left font-bold">Shop Name</th>
                                 <th class="px-4 py-3 text-left font-bold">Phone</th>
+                                <th class="px-4 py-3 text-left font-bold">State</th>
                                 <th class="px-4 py-3 text-left font-bold">City</th>
                                 <th class="px-4 py-3 text-left font-bold">Handler</th>
                                 <th class="px-4 py-3 text-left font-bold">Priority</th>
@@ -309,7 +392,9 @@
                             </tr>
                         </thead>
                         <tbody id="visitorTableBody">
-                            <tr><td colspan="8" class="px-4 py-6 text-center text-gray-600">No data</td></tr>
+                            <tr>
+                                <td colspan="9" class="px-4 py-6 text-center text-gray-600">No data</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -322,24 +407,64 @@
                 <p class="text-gray-600 mb-6">Current visitor book ke aaj ke sab visitors ko WhatsApp message bhejo.</p>
 
                 <div class="mb-6">
-                    <label class="form-label">Message Template</label>
-                    <textarea id="waTemplate" rows="4" class="border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
+                    <div class="flex items-center justify-between gap-3 mb-2">
+                        <label class="form-label mb-0">Message Template</label>
+                        <button type="button" onclick="toggleWhatsAppSettings()"
+                            class="btn-primary bg-gray-100 text-gray-900 hover:bg-gray-200 px-4">Settings</button>
+                    </div>
+                    <textarea id="waTemplate" rows="4"
+                        class="border-2 border-gray-300 rounded-lg p-3">Hi {Name}, thank you for visiting the Evergreen exhibition today. We hope you had a great experience!</textarea>
                     <p class="text-sm text-gray-500 mt-1">Use {Name} to insert the visitor's name.</p>
                 </div>
 
-                <div class="bg-blue-50 p-4 rounded-xl flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
+                <div id="waSettingsPanel" class="hidden mb-6 border rounded-xl p-4 bg-gray-50">
+                    <h3 class="font-bold text-gray-900 text-lg mb-4">Welcome Media Settings</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="form-label">Welcome Image</label>
+                            <input type="file" id="waWelcomeImage" accept="image/*"
+                                class="border-2 border-gray-300 rounded-lg p-3">
+                            <p class="text-sm text-gray-500 mt-1" id="waWelcomeImageName">No image selected.</p>
+                        </div>
+                        <div>
+                            <label class="form-label">Link 1</label>
+                            <input type="url" id="waLink1" placeholder="https://example.com"
+                                class="border-2 border-gray-300 rounded-lg p-3">
+                        </div>
+                        <div>
+                            <label class="form-label">Link 2</label>
+                            <input type="url" id="waLink2" placeholder="https://example.com"
+                                class="border-2 border-gray-300 rounded-lg p-3">
+                        </div>
+                        <div>
+                            <label class="form-label">Link 3</label>
+                            <input type="url" id="waLink3" placeholder="https://example.com"
+                                class="border-2 border-gray-300 rounded-lg p-3">
+                        </div>
+                        <button type="button" onclick="saveWhatsAppSettings()"
+                            class="btn-primary bg-blue-600 text-white hover:bg-blue-700 px-4">Save Welcome Media</button>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-blue-50 p-4 rounded-xl flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
                     <div>
                         <h3 class="font-bold text-blue-900 text-lg">Today's Queue</h3>
                         <p class="text-blue-700" id="waQueueStatus">0 visitors found for today.</p>
                     </div>
-                    <button onclick="startWhatsAppQueue()" class="btn-primary bg-blue-600 text-white hover:bg-blue-700 px-4">Load Today's List</button>
+                    <button onclick="startWhatsAppQueue()"
+                        class="btn-primary bg-blue-600 text-white hover:bg-blue-700 px-4">Load Today's List</button>
                 </div>
 
                 <div id="waActionArea" class="hidden text-center py-6 border-t">
-                    <p class="text-lg font-bold mb-2">Sending to: <span id="waCurrentName" class="text-blue-600"></span></p>
+                    <p class="text-lg font-bold mb-2">Sending to: <span id="waCurrentName" class="text-blue-600"></span>
+                    </p>
                     <p class="text-gray-600 mb-6 font-mono" id="waCurrentPhone"></p>
-                    <button onclick="sendNextWhatsApp()" id="waSendBtn" class="btn-primary bg-green-500 text-white hover:bg-green-600 text-lg px-8 py-4 w-full md:w-auto">Send Message <span id="waProgress"></span></button>
-                    <button onclick="skipWhatsApp()" class="mt-4 text-gray-500 hover:text-gray-700 underline block mx-auto">Skip this person</button>
+                    <button onclick="sendNextWhatsApp()" id="waSendBtn"
+                        class="btn-primary bg-green-500 text-white hover:bg-green-600 text-lg px-8 py-4 w-full md:w-auto">Send
+                        Message <span id="waProgress"></span></button>
+                    <button onclick="skipWhatsApp()"
+                        class="mt-4 text-gray-500 hover:text-gray-700 underline block mx-auto">Skip this person</button>
                 </div>
             </div>
         </div>
@@ -352,29 +477,34 @@
         </div>
     </footer>
 
-    <div id="handlerModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50" onclick="if(event.target.id==='handlerModal') closeHandlerModal()">
+    <div id="handlerModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+        onclick="if(event.target.id==='handlerModal') closeHandlerModal()">
         <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full">
             <h2 class="text-2xl font-black text-gray-900 mb-6">Handlers</h2>
             <form onsubmit="addHandler(event)" class="space-y-4 mb-6">
-                <input type="text" id="newHandlerName" placeholder="Handler name" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
+                <input type="text" id="newHandlerName" placeholder="Handler name" required
+                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
                 <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Add</button>
             </form>
             <div class="space-y-2 max-h-64 overflow-y-auto mb-6">
                 <h3 class="font-bold text-gray-900">Current:</h3>
                 <div id="handlersList"></div>
             </div>
-            <button onclick="closeHandlerModal()" class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
+            <button onclick="closeHandlerModal()"
+                class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
         </div>
     </div>
 
-    <div id="editVisitorModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50" onclick="if(event.target.id==='editVisitorModal') closeEditVisitorModal()">
+    <div id="editVisitorModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+        onclick="if(event.target.id==='editVisitorModal') closeEditVisitorModal()">
         <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between gap-4 mb-6">
                 <div>
                     <h2 class="text-2xl font-black text-gray-900">Edit Visitor</h2>
                     <p class="text-gray-600 text-sm">Description ko mic se bolkar update kar sakte ho.</p>
                 </div>
-                <button onclick="closeEditVisitorModal()" class="btn-primary bg-gray-100 text-gray-900 px-4">Close</button>
+                <button onclick="closeEditVisitorModal()"
+                    class="btn-primary bg-gray-100 text-gray-900 px-4">Close</button>
             </div>
 
             <form id="editVisitorForm" onsubmit="saveVisitorEdit(event)" class="space-y-5">
@@ -385,8 +515,8 @@
                         <input type="text" id="editVisitorName" required>
                     </div>
                     <div class="form-field">
-                        <label class="form-label">Business</label>
-                        <input type="text" id="editBusinessName" required>
+                        <label class="form-label">Shop Name</label>
+                        <input type="text" id="editShopName" required>
                     </div>
                 </div>
 
@@ -402,6 +532,10 @@
                 </div>
 
                 <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Sector</label>
+                        <select id="editSectorSelect"></select>
+                    </div>
                     <div class="form-field">
                         <label class="form-label">Priority</label>
                         <select id="editPriority">
@@ -420,7 +554,8 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label class="form-label">State</label>
-                        <select id="editStateSelect" onchange="updateCities('editStateSelect','editCitySelect')"></select>
+                        <select id="editStateSelect"
+                            onchange="updateCities('editStateSelect','editCitySelect')"></select>
                     </div>
                     <div class="form-field">
                         <label class="form-label">City</label>
@@ -431,7 +566,8 @@
                 <div class="form-field">
                     <div class="flex items-center justify-between mb-2">
                         <label class="form-label mb-0">Description / Discussion</label>
-                        <button type="button" id="editMicBtn" class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
+                        <button type="button" id="editMicBtn"
+                            class="w-11 h-11 rounded-full bg-red-100 text-red-600 text-xl">Mic</button>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Mic Language</label>
@@ -440,26 +576,51 @@
                             <option value="hi-IN">Hindi</option>
                         </select>
                     </div>
-                    <div id="editVoicePreviewBar" class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
+                    <div id="editVoicePreviewBar"
+                        class="hidden bg-gradient-to-r from-blue-900 to-blue-600 rounded-xl px-4 py-3 mb-2">
                         <div class="flex items-center gap-3">
                             <div class="flex items-center gap-1 h-6">
-                                <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out infinite;"></span>
-                                <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .15s infinite;"></span>
-                                <span class="w-1 rounded bg-blue-300" style="animation:wave .8s ease-in-out .3s infinite;"></span>
-                                <span class="w-1 rounded bg-blue-200" style="animation:wave .8s ease-in-out .45s infinite;"></span>
+                                <span class="w-1 rounded bg-blue-300"
+                                    style="animation:wave .8s ease-in-out infinite;"></span>
+                                <span class="w-1 rounded bg-blue-200"
+                                    style="animation:wave .8s ease-in-out .15s infinite;"></span>
+                                <span class="w-1 rounded bg-blue-300"
+                                    style="animation:wave .8s ease-in-out .3s infinite;"></span>
+                                <span class="w-1 rounded bg-blue-200"
+                                    style="animation:wave .8s ease-in-out .45s infinite;"></span>
                             </div>
                             <span id="editInterimText" class="text-blue-100 text-sm italic flex-1">Listening...</span>
                         </div>
                     </div>
-                    <textarea id="editDiscussionBox" rows="5" maxlength="1000" placeholder="Update description here or use the mic to speak"></textarea>
+                    <textarea id="editDiscussionBox" rows="5" maxlength="1000"
+                        placeholder="Update description here or use the mic to speak"></textarea>
                     <p class="text-sm text-gray-500 mt-2 flex justify-between">
                         <span id="editVoiceHint">Press and hold Mic to record. Release to stop.</span>
                         <span><span id="editCharCount">0</span>/200</span>
                     </p>
                 </div>
 
-                <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Save Changes</button>
+                <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Save
+                    Changes</button>
             </form>
+        </div>
+    </div>
+
+    <div id="sectorModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+        onclick="if(event.target.id==='sectorModal') closeSectorModal()">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full">
+            <h2 class="text-2xl font-black text-gray-900 mb-6">Sectors</h2>
+            <form onsubmit="addSector(event)" class="space-y-4 mb-6">
+                <input type="text" id="newSectorName" placeholder="Sector name" required
+                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg">
+                <button type="submit" class="btn-primary w-full bg-blue-600 text-white hover:bg-blue-700">Add</button>
+            </form>
+            <div class="space-y-2 max-h-64 overflow-y-auto mb-6">
+                <h3 class="font-bold text-gray-900">Current:</h3>
+                <div id="sectorsList"></div>
+            </div>
+            <button onclick="closeSectorModal()"
+                class="btn-primary w-full bg-gray-200 text-gray-900 hover:bg-gray-300">Close</button>
         </div>
     </div>
 
@@ -469,6 +630,7 @@
         let visitors = JSON.parse(localStorage.getItem('visitors') || '[]');
         let visitorBooks = JSON.parse(localStorage.getItem('visitorBooks') || '[]');
         let handlers = JSON.parse(localStorage.getItem('handlers') || '["Gaurav", "Nikunj", "Mohit"]');
+        let sectors = JSON.parse(localStorage.getItem('sectors') || '[]');
         let currentExhibition = JSON.parse(localStorage.getItem('currentExhibition') || 'null');
         let db;
         let recognition = null;
@@ -479,6 +641,8 @@
         let savedText = '';
         let waQueue = [];
         let waCurrentIndex = 0;
+        let whatsappSettings = JSON.parse(localStorage.getItem('whatsappSettings') || '{"welcomeImageData":"","welcomeImageName":"","link1":"","link2":"","link3":""}');
+        let firestoreUnavailableMessageShown = false;
         const ADMIN_DELETE_CODE = 'admin2227';
         let holdToTalkActive = false;
         let holdPointerId = null;
@@ -512,7 +676,7 @@
             "Haryana": ["Ambala", "Bahadurgarh", "Bhiwani", "Charkhi Dadri", "Faridabad", "Fatehabad", "Gurugram", "Hisar", "Jhajjar", "Jind", "Kaithal", "Karnal", "Kurukshetra", "Narnaul", "Palwal", "Panchkula", "Panipat", "Rewari", "Rohtak", "Sirsa", "Sonipat", "Yamunanagar"],
             "Himachal Pradesh": ["Bilaspur", "Chamba", "Dharamshala", "Hamirpur", "Kangra", "Kullu", "Mandi", "Nahan", "Reckong Peo", "Shimla", "Solan", "Una"],
             "Jammu and Kashmir": ["Anantnag", "Baramulla", "Budgam", "Ganderbal", "Jammu", "Kathua", "Kishtwar", "Kupwara", "Pulwama", "Rajouri", "Ramban", "Reasi", "Samba", "Shopian", "Srinagar", "Udhampur"],
-            "Jharkhand": ["Bokaro", "Chaibasa", "Chatra", "Deoghar", "Dhanbad", "Dumka", "Garhwa", "Giridih", "Godda", "Gumla", "Hazaribagh", "Jamshedpur", "Khunti", "Latehar", "Lohardaga", "Medininagar", "Pakur", "Ranchi", "Sahebganj", "Simdega"],
+            "Jharkhand": ["Bokaro", "Chaibasa", "Chatra", "Deoghar", "Dhanbad", "Dumka", "Garhwa", "Giridih", "Godda", "Gumla", "Hazaribagh", "Jamshedpur", "Khunti", "Latehar", "Lohardaga", "Medininagar", "Pakur", "Ranchi", "Sahebganj", "Simdega",],
             "Karnataka": ["Bagalkot", "Ballari", "Belagavi", "Bengaluru", "Bidar", "Chamarajanagar", "Chikkaballapur", "Chikkamagaluru", "Davanagere", "Gadag", "Hassan", "Hubballi", "Kalaburagi", "Karwar", "Kolar", "Koppal", "Madikeri", "Mandya", "Mangaluru", "Mysuru", "Raichur", "Shivamogga", "Tumakuru", "Udupi", "Vijayapura", "Yadgir"],
             "Kerala": ["Alappuzha", "Ernakulam", "Idukki", "Kannur", "Kasaragod", "Kochi", "Kollam", "Kottayam", "Kozhikode", "Malappuram", "Palakkad", "Pathanamthitta", "Thiruvananthapuram", "Thrissur", "Wayanad"],
             "Ladakh": ["Kargil", "Leh"],
@@ -542,12 +706,15 @@
             populateStates('stateSelect');
             populateStates('editStateSelect');
             updateHandlerSelects();
+            normalizeSectors();
+            updateSectorSelects();
             setupNetworkListeners();
             initFirebase();
             renderBookList();
             checkExistingSession();
             setupSpeechRecognition();
             initHoldToTalk();
+            renderWhatsAppSettings();
         });
 
         function initFirebase() {
@@ -556,10 +723,18 @@
             }
 
             try {
-                firebase.initializeApp(firebaseConfig);
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                }
                 db = firebase.firestore();
+                db.settings({
+                    experimentalAutoDetectLongPolling: true,
+                    useFetchStreams: false
+                });
                 subscribeBooks();
                 subscribeVisitors();
+                subscribeSectors();
+                subscribeWhatsAppSettings();
             } catch (error) {
                 console.error("Firebase init error:", error);
             }
@@ -567,28 +742,93 @@
 
         function subscribeBooks() {
             db.collection("visitorBooks").onSnapshot((snapshot) => {
-                const remoteBooks = [];
-                snapshot.forEach((doc) => remoteBooks.push({ ...doc.data(), _docId: doc.id }));
-                visitorBooks = mergeByKey(remoteBooks, visitorBooks, 'bookId');
+                visitorBooks = applySnapshotChanges(snapshot, visitorBooks, 'bookId');
                 visitorBooks.sort((a, b) => (b.year || '').localeCompare(a.year || '') || (a.name || '').localeCompare(b.name || ''));
                 localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
                 renderBookList();
                 checkCurrentBookAvailability();
-            }, (error) => console.error("Book sync error:", error));
+            }, (error) => handleFirestoreError("Book sync error:", error));
         }
 
         function subscribeVisitors() {
             db.collection("visitors").onSnapshot((snapshot) => {
-                const remoteVisitors = [];
-                snapshot.forEach((doc) => remoteVisitors.push({ ...doc.data(), _docId: doc.id }));
-                visitors = mergeByKey(remoteVisitors, visitors, 'id');
+                visitors = applySnapshotChanges(snapshot, visitors, 'id');
                 visitors.sort((a, b) => extractSortNumber(a.id) - extractSortNumber(b.id));
                 localStorage.setItem('visitors', JSON.stringify(visitors));
+                normalizeSectors();
+                updateSectorSelects();
                 updateCurrentBookMeta();
                 updateSyncCount();
                 filterVisitors();
                 renderBookList();
-            }, (error) => console.error("Visitor sync error:", error));
+            }, (error) => handleFirestoreError("Visitor sync error:", error));
+        }
+
+        function subscribeSectors() {
+            db.collection("sectors").onSnapshot((snapshot) => {
+                const remoteSectors = [];
+                snapshot.forEach((doc) => {
+                    const name = doc.data()?.name || doc.id;
+                    remoteSectors.push(String(name).trim());
+                });
+                sectors = mergeUniqueSectors(sectors, remoteSectors);
+                localStorage.setItem('sectors', JSON.stringify(sectors));
+                updateSectorSelects();
+                if (!document.getElementById('sectorModal').classList.contains('hidden')) {
+                    openSectorModal();
+                }
+            }, (error) => handleFirestoreError("Sector sync error:", error));
+        }
+
+        function subscribeWhatsAppSettings() {
+            db.collection("appSettings").doc("whatsappWelcome").onSnapshot((doc) => {
+                if (doc.exists) {
+                    whatsappSettings = {
+                        ...whatsappSettings,
+                        ...doc.data()
+                    };
+                    localStorage.setItem('whatsappSettings', JSON.stringify(whatsappSettings));
+                }
+                renderWhatsAppSettings();
+            }, (error) => handleFirestoreError("WhatsApp settings sync error:", error));
+        }
+
+        function handleFirestoreError(label, error) {
+            console.error(label, error);
+            const code = String(error && error.code || '');
+            if (!code.includes('permission-denied') && !code.includes('unavailable') && !code.includes('failed-precondition')) {
+                return;
+            }
+
+            const footerStatus = document.getElementById('footerStatus');
+            const bookSyncState = document.getElementById('bookSyncState');
+            const statusBadge = document.getElementById('statusBadge');
+
+            if (footerStatus) {
+                footerStatus.textContent = 'Firebase sync issue - offline/local mode active';
+            }
+            if (bookSyncState) {
+                bookSyncState.textContent = 'Firebase issue';
+            }
+            if (statusBadge) {
+                statusBadge.className = 'px-3 py-2 rounded-full text-sm font-semibold bg-yellow-500 text-white';
+                statusBadge.textContent = 'Sync Issue';
+            }
+
+            if (!firestoreUnavailableMessageShown) {
+                firestoreUnavailableMessageShown = true;
+                if (code.includes('permission-denied')) {
+                    showToast('Firestore rules/auth ki wajah se permission deny ho rahi hai. App abhi local/offline mode me chal raha hai.', 'warning');
+                } else if (code.includes('failed-precondition')) {
+                    showToast('Firestore database/rules/index setup abhi incomplete lag raha hai. App local/offline mode me chal raha hai.', 'warning');
+                } else {
+                    showToast('Firestore backend se connection stable nahi ban raha. App abhi local/offline mode me chal raha hai.', 'warning');
+                }
+            }
+        }
+
+        function handleFirestoreWriteError(label, error) {
+            handleFirestoreError(label, error);
         }
 
         function mergeByKey(primaryList, fallbackList, key) {
@@ -597,6 +837,25 @@
                 if (item && item[key] !== undefined && item[key] !== null) {
                     map.set(item[key], item);
                 }
+            });
+            return Array.from(map.values());
+        }
+
+        function applySnapshotChanges(snapshot, currentList, key) {
+            const map = new Map();
+            currentList.forEach((item) => {
+                if (item && item[key] !== undefined && item[key] !== null) {
+                    map.set(String(item[key]), item);
+                }
+            });
+            snapshot.docChanges().forEach((change) => {
+                const data = { ...change.doc.data(), _docId: change.doc.id };
+                const itemKey = data[key] !== undefined && data[key] !== null ? String(data[key]) : String(change.doc.id);
+                if (change.type === 'removed') {
+                    map.delete(itemKey);
+                    return;
+                }
+                map.set(itemKey, data);
             });
             return Array.from(map.values());
         }
@@ -612,6 +871,35 @@
 
         function getBookId(name, year) {
             return normalizeBookKey(name, year);
+        }
+
+        function normalizeSectorName(name) {
+            return String(name || '').trim().replace(/\s+/g, ' ');
+        }
+
+        function getSectorKey(name) {
+            return normalizeSectorName(name).toLowerCase();
+        }
+
+        function mergeUniqueSectors(...lists) {
+            const map = new Map();
+            lists.flat().forEach((name) => {
+                const normalized = normalizeSectorName(name);
+                if (!normalized) {
+                    return;
+                }
+                const key = getSectorKey(normalized);
+                if (!map.has(key)) {
+                    map.set(key, normalized);
+                }
+            });
+            return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+        }
+
+        function normalizeSectors() {
+            const visitorSectors = visitors.map((visitor) => visitor.sector);
+            sectors = mergeUniqueSectors(sectors, visitorSectors);
+            localStorage.setItem('sectors', JSON.stringify(sectors));
         }
 
         function createBookRecord(name, year) {
@@ -694,7 +982,7 @@
 
         function registerServiceWorker() {
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('service-worker.js').catch(() => {});
+                navigator.serviceWorker.register('service-worker.js').catch(() => { });
             }
         }
 
@@ -757,6 +1045,24 @@
             citySelect.innerHTML = html;
         }
 
+        function updateSectorSelects() {
+            ['sectorSelect', 'editSectorSelect'].forEach((id) => {
+                const select = document.getElementById(id);
+                if (!select) {
+                    return;
+                }
+                const selectedValue = select.value;
+                let html = '<option value="">Select Sector</option>';
+                sectors.forEach((sector) => {
+                    html += `<option value="${escapeHtml(sector)}">${escapeHtml(sector)}</option>`;
+                });
+                select.innerHTML = html;
+                if (selectedValue && sectors.some((sector) => sector === selectedValue)) {
+                    select.value = selectedValue;
+                }
+            });
+        }
+
         function checkExistingSession() {
             if (currentExhibition && currentExhibition.bookId) {
                 openBook(currentExhibition.bookId, false);
@@ -773,7 +1079,11 @@
                 currentExhibition = matchedBook;
                 localStorage.setItem('currentExhibition', JSON.stringify(currentExhibition));
                 updateCurrentBookMeta();
+                return;
             }
+
+            goBackToExhibition();
+            showToast('Current visitor book dusre device se update ya remove hua.', 'warning');
         }
 
         function startExhibition(event) {
@@ -796,7 +1106,7 @@
                 localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
                 renderBookList();
                 if (db) {
-                    db.collection('visitorBooks').doc(book.bookId).set(book, { merge: true }).catch((error) => console.error('Book save error:', error));
+                    db.collection('visitorBooks').doc(book.bookId).set(book, { merge: true }).catch((error) => handleFirestoreWriteError('Book save error:', error));
                 }
             }
 
@@ -863,9 +1173,9 @@
             showToast(`Book deleted: ${book.name} ${book.year}`, 'success');
 
             if (db) {
-                db.collection('visitorBooks').doc(bookId).delete().catch((error) => console.error('Book delete error:', error));
+                db.collection('visitorBooks').doc(bookId).delete().catch((error) => handleFirestoreWriteError('Book delete error:', error));
                 bookVisitors.forEach((visitor) => {
-                    db.collection('visitors').doc(String(visitor.id)).delete().catch((error) => console.error('Visitor delete error:', error));
+                    db.collection('visitors').doc(String(visitor.id)).delete().catch((error) => handleFirestoreWriteError('Visitor delete error:', error));
                 });
             }
         }
@@ -896,10 +1206,14 @@
             document.getElementById('mainHeader').classList.add('hidden');
             document.getElementById('mainFooter').classList.add('hidden');
             document.getElementById('exhibitionPage').classList.remove('hidden');
+            document.getElementById('formTab_content').style.display = 'none';
+            document.getElementById('listTab_content').style.display = 'none';
+            document.getElementById('whatsappTab_content').style.display = 'none';
             document.getElementById('visitorForm').reset();
             setDate();
             populateStates('stateSelect');
             updateCities('stateSelect', 'citySelect');
+            updateSectorSelects();
             forceStopVoice();
         }
 
@@ -919,11 +1233,12 @@
                 bookName: currentExhibition.name,
                 date: document.getElementById('visitDate').value,
                 visitorName: formData.get('visitorName'),
-                businessName: formData.get('businessName'),
+                shopName: formData.get('shopName'),
                 address: formData.get('address'),
                 state: formData.get('state'),
                 city: formData.get('city'),
                 phone: formData.get('phone'),
+                sector: formData.get('sector'),
                 handler: formData.get('handler'),
                 priority: formData.get('priority') || 'Not Set',
                 discussion: formData.get('discussion'),
@@ -934,6 +1249,8 @@
 
             visitors = mergeByKey([visitor], visitors, 'id');
             localStorage.setItem('visitors', JSON.stringify(visitors));
+            normalizeSectors();
+            updateSectorSelects();
             updateSyncCount();
 
             if (GOOGLE_APPS_SCRIPT_URL !== "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL") {
@@ -946,7 +1263,7 @@
             }
 
             if (db) {
-                db.collection('visitors').doc(visitor.id).set(visitor, { merge: true }).catch((error) => console.error('Visitor save error:', error));
+                db.collection('visitors').doc(visitor.id).set(visitor, { merge: true }).catch((error) => handleFirestoreWriteError('Visitor save error:', error));
             }
 
             form.reset();
@@ -967,18 +1284,19 @@
                 return;
             }
 
-            const headers = ['Date', 'Name', 'Business Name', 'Address', 'State', 'City', 'Phone', 'Handler', 'Priority', 'Discussion', 'Exhibition Name', 'Year'];
+            const headers = ['Date', 'Name', 'Shop Name', 'Address', 'State', 'City', 'Phone', 'Sector', 'Handler', 'Priority', 'Discussion', 'Exhibition Name', 'Year'];
             let csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + "\n";
 
             currentVisitors.forEach((visitor) => {
                 const row = [
                     visitor.date,
                     `"${String(visitor.visitorName || '').replace(/"/g, '""')}"`,
-                    `"${String(visitor.businessName || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.shopName || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.address || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.state || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.city || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.phone || '').replace(/"/g, '""')}"`,
+                    `"${String(visitor.sector || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.handler || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.priority || '').replace(/"/g, '""')}"`,
                     `"${String(visitor.discussion || '').replace(/"/g, '""')}"`,
@@ -1005,8 +1323,9 @@
             const filtered = getCurrentBookVisitors().filter((visitor) => {
                 const name = String(visitor.visitorName || '').toLowerCase();
                 const phone = String(visitor.phone || '');
+                const state = String(visitor.state || '').toLowerCase();
                 const city = String(visitor.city || '').toLowerCase();
-                const matchSearch = !search || name.includes(search) || phone.includes(search) || city.includes(search);
+                const matchSearch = !search || name.includes(search) || phone.includes(search) || state.includes(search) || city.includes(search);
                 const matchHandler = !handler || visitor.handler === handler;
                 const matchPriority = !priority || visitor.priority === priority;
                 return matchSearch && matchHandler && matchPriority;
@@ -1014,14 +1333,15 @@
 
             const tbody = document.getElementById('visitorTableBody');
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-gray-600">No data</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-6 text-center text-gray-600">No data</td></tr>';
             } else {
                 tbody.innerHTML = filtered.map((visitor) => `
                     <tr class="border-b hover:bg-blue-50">
                         <td class="px-4 py-3">${escapeHtml(visitor.date)}</td>
                         <td class="px-4 py-3 font-bold">${escapeHtml(visitor.visitorName)}</td>
-                        <td class="px-4 py-3">${escapeHtml(visitor.businessName)}</td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.shopName)}</td>
                         <td class="px-4 py-3 font-mono">${escapeHtml(visitor.phone)}</td>
+                        <td class="px-4 py-3">${escapeHtml(visitor.state)}</td>
                         <td class="px-4 py-3">${escapeHtml(visitor.city)}</td>
                         <td class="px-4 py-3">${escapeHtml(visitor.handler)}</td>
                         <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs font-bold ${getPriorityClass(visitor.priority)}">${escapeHtml(visitor.priority || 'Not Set')}</span></td>
@@ -1049,6 +1369,42 @@
                     <button type="button" onclick="removeHandler('${escapeJs(handler)}')" class="text-red-600 hover:text-red-800 font-bold">X</button>
                 </div>
             `).join('');
+        }
+
+        function openSectorModal() {
+            document.getElementById('sectorModal').classList.remove('hidden');
+            const list = document.getElementById('sectorsList');
+            list.innerHTML = sectors.length ? sectors.map((sector) => `
+                <div class="flex items-center justify-between p-3 bg-gray-100 rounded-lg">
+                    <span class="font-medium">${escapeHtml(sector)}</span>
+                </div>
+            `).join('') : '<div class="p-3 bg-gray-100 rounded-lg text-gray-600">No sectors yet.</div>';
+        }
+
+        function closeSectorModal() {
+            document.getElementById('sectorModal').classList.add('hidden');
+        }
+
+        function addSector(event) {
+            event.preventDefault();
+            const name = normalizeSectorName(document.getElementById('newSectorName').value);
+            if (!name) {
+                showToast('Sector name daliye.', 'warning');
+                return;
+            }
+            if (sectors.some((sector) => getSectorKey(sector) === getSectorKey(name))) {
+                showToast('Ye sector pehle se hai.', 'warning');
+                return;
+            }
+            sectors = mergeUniqueSectors(sectors, [name]);
+            localStorage.setItem('sectors', JSON.stringify(sectors));
+            updateSectorSelects();
+            openSectorModal();
+            document.getElementById('newSectorName').value = '';
+            showToast('Sector added.', 'success');
+            if (db) {
+                db.collection('sectors').doc(getSectorKey(name)).set({ name }, { merge: true }).catch((error) => handleFirestoreWriteError('Sector save error:', error));
+            }
         }
 
         function closeHandlerModal() {
@@ -1115,10 +1471,12 @@
 
             document.getElementById('editVisitorId').value = visitor.id;
             document.getElementById('editVisitorName').value = visitor.visitorName || '';
-            document.getElementById('editBusinessName').value = visitor.businessName || '';
+            document.getElementById('editShopName').value = visitor.shopName || '';
             document.getElementById('editPhone').value = visitor.phone || '';
             document.getElementById('editAddress').value = visitor.address || '';
             document.getElementById('editDiscussionBox').value = visitor.discussion || '';
+            updateSectorSelects();
+            document.getElementById('editSectorSelect').value = visitor.sector || '';
             document.getElementById('editPriority').value = visitor.priority === 'Not Set' ? '' : (visitor.priority || '');
             updateHandlerSelects();
             document.getElementById('editHandlerSelect').value = visitor.handler || '';
@@ -1149,8 +1507,9 @@
             const updated = {
                 ...visitors[index],
                 visitorName: document.getElementById('editVisitorName').value.trim(),
-                businessName: document.getElementById('editBusinessName').value.trim(),
+                shopName: document.getElementById('editShopName').value.trim(),
                 phone: document.getElementById('editPhone').value.trim(),
+                sector: document.getElementById('editSectorSelect').value,
                 handler: document.getElementById('editHandlerSelect').value,
                 priority: document.getElementById('editPriority').value || 'Not Set',
                 address: document.getElementById('editAddress').value.trim(),
@@ -1162,13 +1521,15 @@
 
             visitors[index] = updated;
             localStorage.setItem('visitors', JSON.stringify(visitors));
+            normalizeSectors();
+            updateSectorSelects();
             filterVisitors();
             renderBookList();
             closeEditVisitorModal();
             showToast('Visitor updated.', 'success');
 
             if (db) {
-                db.collection('visitors').doc(updated.id).set(updated, { merge: true }).catch((error) => console.error('Visitor update error:', error));
+                db.collection('visitors').doc(updated.id).set(updated, { merge: true }).catch((error) => handleFirestoreWriteError('Visitor update error:', error));
             }
         }
 
@@ -1218,7 +1579,7 @@
                 phone = '91' + phone;
             }
 
-            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank');
+            sendWhatsAppSequence(phone, message);
             waCurrentIndex++;
             updateWhatsAppUI();
         }
@@ -1242,6 +1603,286 @@
             setTimeout(() => toast.remove(), 3000);
         }
 
+        function renderWhatsAppSettings() {
+            const imageName = document.getElementById('waWelcomeImageName');
+            const link1 = document.getElementById('waLink1');
+            const link2 = document.getElementById('waLink2');
+            const link3 = document.getElementById('waLink3');
+
+            if (imageName) {
+                imageName.textContent = whatsappSettings.welcomeImageName || 'No image selected.';
+            }
+            if (link1) {
+                link1.value = whatsappSettings.link1 || '';
+            }
+            if (link2) {
+                link2.value = whatsappSettings.link2 || '';
+            }
+            if (link3) {
+                link3.value = whatsappSettings.link3 || '';
+            }
+        }
+
+        function toggleWhatsAppSettings() {
+            const panel = document.getElementById('waSettingsPanel');
+            if (!panel) {
+                return;
+            }
+            panel.classList.toggle('hidden');
+        }
+
+        function fileToDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function saveWhatsAppSettings() {
+            const imageInput = document.getElementById('waWelcomeImage');
+            const nextSettings = {
+                ...whatsappSettings,
+                link1: document.getElementById('waLink1').value.trim(),
+                link2: document.getElementById('waLink2').value.trim(),
+                link3: document.getElementById('waLink3').value.trim()
+            };
+
+            if (imageInput && imageInput.files && imageInput.files[0]) {
+                nextSettings.welcomeImageData = await fileToDataUrl(imageInput.files[0]);
+                nextSettings.welcomeImageName = imageInput.files[0].name;
+            }
+
+            whatsappSettings = nextSettings;
+            localStorage.setItem('whatsappSettings', JSON.stringify(whatsappSettings));
+            renderWhatsAppSettings();
+
+            if (db) {
+                db.collection('appSettings').doc('whatsappWelcome').set(whatsappSettings, { merge: true }).catch((error) => handleFirestoreError('WhatsApp settings save error:', error));
+            }
+
+            if (imageInput) {
+                imageInput.value = '';
+            }
+
+            showToast('WhatsApp welcome settings saved.', 'success');
+        }
+
+        function dataUrlToFile(dataUrl, fileName) {
+            const parts = String(dataUrl || '').split(',');
+            if (parts.length < 2) {
+                return null;
+            }
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+            const binary = atob(parts[1]);
+            const array = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index++) {
+                array[index] = binary.charCodeAt(index);
+            }
+            return new File([array], fileName || 'welcome-image', { type: mime });
+        }
+
+        function openWhatsAppMessage(phone, text) {
+            if (!text) {
+                return;
+            }
+            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        function buildWhatsAppMessage(message) {
+            const links = [whatsappSettings.link1, whatsappSettings.link2, whatsappSettings.link3].filter((link) => link);
+            return [message, ...links].filter((item) => item).join('\n\n');
+        }
+
+        function sendWhatsAppSequence(phone, message) {
+            if (whatsappSettings.welcomeImageData) {
+                window.open(whatsappSettings.welcomeImageData, '_blank');
+            }
+
+            openWhatsAppMessage(phone, buildWhatsAppMessage(message));
+        }
+
+        function getExportRows(list) {
+            return list.map((visitor) => ({
+                'Date': visitor.date || '',
+                'Name': visitor.visitorName || '',
+                'Shop Name': visitor.shopName || '',
+                'Address': visitor.address || '',
+                'State': visitor.state || '',
+                'City': visitor.city || '',
+                'Phone': visitor.phone || '',
+                'Sector': visitor.sector || '',
+                'Handler': visitor.handler || '',
+                'Priority': visitor.priority || '',
+                'Discussion': visitor.discussion || '',
+                'Exhibition Name': visitor.exhibition || visitor.bookName || '',
+                'Year': visitor.year || ''
+            }));
+        }
+
+        function exportAllExhibitions() {
+            if (!visitors.length) {
+                showToast('Export karne ke liye data nahi hai.', 'warning');
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel library load nahi hui.', 'error');
+                return;
+            }
+            const workbook = XLSX.utils.book_new();
+            const worksheet = XLSX.utils.json_to_sheet(getExportRows(visitors));
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Visitors');
+            XLSX.writeFile(workbook, 'All_Exhibition_Visitors.xlsx');
+        }
+
+        function triggerGlobalImport() {
+            document.getElementById('globalImportFile').click();
+        }
+
+        function readExcelDate(value) {
+            if (typeof value === 'number' && typeof XLSX !== 'undefined' && XLSX.SSF) {
+                const date = XLSX.SSF.parse_date_code(value);
+                if (date) {
+                    const month = String(date.m).padStart(2, '0');
+                    const day = String(date.d).padStart(2, '0');
+                    return `${date.y}-${month}-${day}`;
+                }
+            }
+            return String(value || '').trim();
+        }
+
+        function getRowValue(row, keys) {
+            for (const key of keys) {
+                if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {
+                    return String(row[key]).trim();
+                }
+            }
+            return '';
+        }
+
+        function normalizePhone(value) {
+            return String(value || '').replace(/\D/g, '');
+        }
+
+        async function handleGlobalImport(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) {
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel library load nahi hui.', 'error');
+                return;
+            }
+
+            try {
+                const data = await file.arrayBuffer();
+                const workbook = XLSX.read(data, { type: 'array' });
+                const rows = [];
+                workbook.SheetNames.forEach((sheetName) => {
+                    rows.push(...XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' }));
+                });
+
+                const summary = { imported: 0, skipped: 0, errors: [] };
+                const booksToUpsert = new Map();
+                const visitorsToImport = [];
+
+                if (!rows.length) {
+                    showImportSummary({ imported: 0, skipped: 0, errors: ['No rows found in Excel file'] });
+                    showToast('Excel file me data nahi mila.', 'warning');
+                    return;
+                }
+
+                rows.forEach((row, index) => {
+                    const exhibitionName = getRowValue(row, ['Exhibition Name']);
+                    const year = getRowValue(row, ['Year']);
+                    const visitorName = getRowValue(row, ['Name', 'Visitor Name']);
+                    const shopName = getRowValue(row, ['Shop Name', 'Business Name']);
+                    const phone = normalizePhone(getRowValue(row, ['Phone']));
+                    const date = readExcelDate(row['Date']);
+
+                    if (!exhibitionName || !year || !visitorName || !shopName || !phone || !date) {
+                        summary.skipped++;
+                        summary.errors.push(`Row ${index + 2}: missing required columns`);
+                        return;
+                    }
+                    if (!/^\d{4}$/.test(year) || !/^\d{10,}$/.test(phone) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                        summary.skipped++;
+                        summary.errors.push(`Row ${index + 2}: invalid year, phone, or date format`);
+                        return;
+                    }
+
+                    const book = createBookRecord(exhibitionName, year);
+                    booksToUpsert.set(book.bookId, book);
+                    visitorsToImport.push({
+                        id: `${Date.now()}-${index}-${Math.floor(Math.random() * 1000)}`,
+                        bookId: book.bookId,
+                        bookName: book.name,
+                        date,
+                        visitorName,
+                        shopName,
+                        address: getRowValue(row, ['Address']),
+                        state: getRowValue(row, ['State']),
+                        city: getRowValue(row, ['City']),
+                        phone,
+                        sector: getRowValue(row, ['Sector']),
+                        handler: getRowValue(row, ['Handler']),
+                        priority: getRowValue(row, ['Priority']) || 'Not Set',
+                        discussion: getRowValue(row, ['Discussion']),
+                        exhibition: book.name,
+                        year: book.year,
+                        createdAt: new Date().toISOString()
+                    });
+                });
+
+                if (booksToUpsert.size) {
+                    const books = Array.from(booksToUpsert.values());
+                    visitorBooks = mergeByKey(books, visitorBooks, 'bookId');
+                    visitorBooks.sort((a, b) => (b.year || '').localeCompare(a.year || '') || (a.name || '').localeCompare(b.name || ''));
+                    localStorage.setItem('visitorBooks', JSON.stringify(visitorBooks));
+                    renderBookList();
+                    if (db) {
+                        await Promise.all(books.map((book) => db.collection('visitorBooks').doc(book.bookId).set(book, { merge: true }).catch((error) => handleFirestoreWriteError('Import book save error:', error))));
+                    }
+                }
+
+                if (visitorsToImport.length) {
+                    visitors = mergeByKey(visitorsToImport, visitors, 'id');
+                    localStorage.setItem('visitors', JSON.stringify(visitors));
+                    normalizeSectors();
+                    updateSectorSelects();
+                    updateSyncCount();
+                    filterVisitors();
+                    renderBookList();
+                    summary.imported = visitorsToImport.length;
+                    if (db) {
+                        await Promise.all(visitorsToImport.map((visitor) => db.collection('visitors').doc(visitor.id).set(visitor, { merge: true }).catch((error) => handleFirestoreWriteError('Import visitor save error:', error))));
+                    }
+                }
+
+                showImportSummary(summary);
+                showToast(`Import complete. Imported: ${summary.imported}, Skipped: ${summary.skipped}`, summary.errors.length ? 'warning' : 'success');
+            } catch (error) {
+                console.error('Import error:', error);
+                showToast('Import fail ho gaya.', 'error');
+                showImportSummary({ imported: 0, skipped: 0, errors: ['Unable to read Excel file'] });
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        function showImportSummary(summary) {
+            const box = document.getElementById('importSummary');
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div><strong>Imported:</strong> ${summary.imported || 0}</div>
+                <div><strong>Skipped:</strong> ${summary.skipped || 0}</div>
+                <div><strong>Errors:</strong> ${(summary.errors || []).length}</div>
+                ${(summary.errors || []).length ? `<div class="mt-2 text-xs text-red-700">${summary.errors.map((error) => escapeHtml(error)).join('<br>')}</div>` : ''}
+            `;
+        }
+
         function setupSpeechRecognition() {
             if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
                 return;
@@ -1254,7 +1895,7 @@
             recognition.maxAlternatives = 1;
             recognition.lang = 'en-IN';
 
-            recognition.onstart = function() {
+            recognition.onstart = function () {
                 isRecording = true;
                 speechStartedAt = Date.now();
                 const field = document.getElementById(activeVoiceFieldId);
@@ -1262,7 +1903,7 @@
                 setVoiceUI(true);
             };
 
-            recognition.onresult = function(event) {
+            recognition.onresult = function (event) {
                 let interimTranscript = '';
                 let finalTranscript = '';
 
@@ -1293,7 +1934,7 @@
                 }
             };
 
-            recognition.onerror = function(event) {
+            recognition.onerror = function (event) {
                 console.error('Speech error', event.error);
                 if (event.error !== 'no-speech') {
                     showToast(`Mic error: ${event.error}`, 'error');
@@ -1301,7 +1942,7 @@
                 forceStopVoice();
             };
 
-            recognition.onend = function() {
+            recognition.onend = function () {
                 if (shouldRestart && isRecording) {
                     try {
                         recognition.start();
@@ -1385,7 +2026,7 @@
             if (button.setPointerCapture) {
                 try {
                     button.setPointerCapture(pointerId);
-                } catch (error) {}
+                } catch (error) { }
             }
 
             clearTimeout(speechStartTimer);
@@ -1477,7 +2118,7 @@
             if (recognition) {
                 try {
                     recognition.stop();
-                } catch (error) {}
+                } catch (error) { }
             }
             setVoiceUI(false, false);
         }
@@ -1491,4 +2132,5 @@
         });
     </script>
 </body>
+
 </html>
