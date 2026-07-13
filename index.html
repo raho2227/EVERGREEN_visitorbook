@@ -671,6 +671,14 @@
         let waQueue = [];
         let waCurrentIndex = 0;
         let waIsSending = false;
+        let latestWhatsAppStatus = {
+            status: 'connecting',
+            detail: 'Checking WhatsApp session...',
+            qrAvailable: false,
+            lastError: null,
+            connectedNumber: null,
+            queueSize: 0
+        };
         let whatsappStatusPollTimer = null;
         let whatsappEventSource = null;
         let firestoreSubscriptions = [];
@@ -1233,6 +1241,10 @@
         }
 
         function renderWhatsAppConnectionStatus(status) {
+            latestWhatsAppStatus = {
+                ...latestWhatsAppStatus,
+                ...(status || {})
+            };
             const badge = document.getElementById('waConnectionBadge');
             const detail = document.getElementById('waConnectionDetail');
             const meta = document.getElementById('waConnectionMeta');
@@ -1252,17 +1264,19 @@
             }
             if (meta) {
                 const pieces = [];
-                if (status && status.connectedNumber) {
-                    pieces.push(`Connected number: ${status.connectedNumber}`);
+                if (latestWhatsAppStatus.connectedNumber) {
+                    pieces.push(`Connected number: ${latestWhatsAppStatus.connectedNumber}`);
                 }
-                if (status && typeof status.queueSize === 'number') {
-                    pieces.push(`Queue: ${status.queueSize}`);
+                if (typeof latestWhatsAppStatus.queueSize === 'number') {
+                    pieces.push(`Queue: ${latestWhatsAppStatus.queueSize}`);
                 }
-                if (status && status.lastError && normalizedStatus !== 'connected') {
-                    pieces.push(`Error: ${status.lastError}`);
+                if (latestWhatsAppStatus.lastError && normalizedStatus !== 'connected') {
+                    pieces.push(`Error: ${latestWhatsAppStatus.lastError}`);
                 }
                 meta.textContent = pieces.join(' | ') || 'QR scan tabhi chahiye jab session logout ho jaye.';
             }
+
+            updateWhatsAppUI();
         }
 
         function updateWhatsAppQr(qrDataUrl) {
@@ -1798,12 +1812,13 @@
         function updateWhatsAppUI() {
             const sendButton = document.getElementById('waSendBtn');
             const skipButton = document.getElementById('waSkipBtn');
+            const canSend = latestWhatsAppStatus.status === 'connected';
 
             if (waCurrentIndex >= waQueue.length) {
                 document.getElementById('waActionArea').classList.add('hidden');
                 document.getElementById('waQueueStatus').textContent = 'All messages completed.';
                 if (sendButton) {
-                    sendButton.disabled = false;
+                    sendButton.disabled = !canSend;
                     sendButton.innerHTML = 'Send Message <span id="waProgress"></span>';
                 }
                 if (skipButton) {
@@ -1818,15 +1833,15 @@
 
             const visitor = waQueue[waCurrentIndex];
             if (sendButton) {
-                sendButton.disabled = waIsSending;
-                sendButton.innerHTML = `${waIsSending ? 'Sending...' : 'Send Message'} <span id="waProgress"></span>`;
+                sendButton.disabled = waIsSending || !canSend;
+                sendButton.innerHTML = `${waIsSending ? 'Sending...' : (canSend ? 'Send Message' : 'Connect WhatsApp First')} <span id="waProgress"></span>`;
             }
             document.getElementById('waCurrentName').textContent = visitor.visitorName || 'Guest';
             document.getElementById('waCurrentPhone').textContent = visitor.phone || '';
             document.getElementById('waProgress').textContent = `(${waCurrentIndex + 1}/${waQueue.length})`;
             document.getElementById('waQueueStatus').textContent = waIsSending
                 ? `Sending ${waCurrentIndex + 1} of ${waQueue.length}...`
-                : `${waQueue.length} visitors in queue.`;
+                : (canSend ? `${waQueue.length} visitors in queue.` : `WhatsApp ${latestWhatsAppStatus.status}. QR scan / reconnect required before sending.`);
             if (skipButton) {
                 skipButton.disabled = waIsSending;
                 skipButton.classList.toggle('opacity-50', waIsSending);
@@ -1844,6 +1859,15 @@
 
         async function sendNextWhatsApp() {
             if (waCurrentIndex >= waQueue.length || waIsSending) {
+                return;
+            }
+
+            await refreshWhatsAppStatus();
+            if (latestWhatsAppStatus.status !== 'connected') {
+                const reason = latestWhatsAppStatus.qrAvailable
+                    ? 'WhatsApp connected nahi hai. Pehle QR scan karke session connect karo.'
+                    : `WhatsApp ready nahi hai: ${latestWhatsAppStatus.detail || 'Unknown status'}`;
+                showToast(reason, 'warning');
                 return;
             }
 
