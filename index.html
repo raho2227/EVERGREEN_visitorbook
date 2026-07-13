@@ -1812,13 +1812,12 @@
         function updateWhatsAppUI() {
             const sendButton = document.getElementById('waSendBtn');
             const skipButton = document.getElementById('waSkipBtn');
-            const canSend = latestWhatsAppStatus.status === 'connected';
 
             if (waCurrentIndex >= waQueue.length) {
                 document.getElementById('waActionArea').classList.add('hidden');
                 document.getElementById('waQueueStatus').textContent = 'All messages completed.';
                 if (sendButton) {
-                    sendButton.disabled = !canSend;
+                    sendButton.disabled = false;
                     sendButton.innerHTML = 'Send Message <span id="waProgress"></span>';
                 }
                 if (skipButton) {
@@ -1833,15 +1832,15 @@
 
             const visitor = waQueue[waCurrentIndex];
             if (sendButton) {
-                sendButton.disabled = waIsSending || !canSend;
-                sendButton.innerHTML = `${waIsSending ? 'Sending...' : (canSend ? 'Send Message' : 'Connect WhatsApp First')} <span id="waProgress"></span>`;
+                sendButton.disabled = waIsSending;
+                sendButton.innerHTML = `${waIsSending ? 'Opening...' : 'Send Message'} <span id="waProgress"></span>`;
             }
             document.getElementById('waCurrentName').textContent = visitor.visitorName || 'Guest';
             document.getElementById('waCurrentPhone').textContent = visitor.phone || '';
             document.getElementById('waProgress').textContent = `(${waCurrentIndex + 1}/${waQueue.length})`;
             document.getElementById('waQueueStatus').textContent = waIsSending
-                ? `Sending ${waCurrentIndex + 1} of ${waQueue.length}...`
-                : (canSend ? `${waQueue.length} visitors in queue.` : `WhatsApp ${latestWhatsAppStatus.status}. QR scan / reconnect required before sending.`);
+                ? `Opening WhatsApp for ${waCurrentIndex + 1} of ${waQueue.length}...`
+                : `${waQueue.length} visitors in queue. Direct WhatsApp send mode active.`;
             if (skipButton) {
                 skipButton.disabled = waIsSending;
                 skipButton.classList.toggle('opacity-50', waIsSending);
@@ -1862,40 +1861,27 @@
                 return;
             }
 
-            await refreshWhatsAppStatus();
-            if (latestWhatsAppStatus.status !== 'connected') {
-                const reason = latestWhatsAppStatus.qrAvailable
-                    ? 'WhatsApp connected nahi hai. Pehle QR scan karke session connect karo.'
-                    : `WhatsApp ready nahi hai: ${latestWhatsAppStatus.detail || 'Unknown status'}`;
-                showToast(reason, 'warning');
-                return;
-            }
-
             waIsSending = true;
             updateWhatsAppUI();
 
-            while (waCurrentIndex < waQueue.length) {
-                const visitor = waQueue[waCurrentIndex];
-                const template = document.getElementById('waTemplate').value;
-                const message = template.replace(/{Name}/g, visitor.visitorName || 'Guest');
-                const phone = normalizePhoneForWhatsApp(visitor.phone);
+            const visitor = waQueue[waCurrentIndex];
+            const template = document.getElementById('waTemplate').value;
+            const message = template.replace(/{Name}/g, visitor.visitorName || 'Guest');
+            const phone = normalizePhoneForWhatsApp(visitor.phone);
 
+            try {
                 if (!phone) {
-                    showToast(`Invalid number for ${visitor.visitorName || 'visitor'}.`, 'warning');
-                    waCurrentIndex++;
-                    updateWhatsAppUI();
-                    continue;
+                    throw new Error(`Invalid number for ${visitor.visitorName || 'visitor'}.`);
                 }
 
-                try {
-                    await sendWhatsAppSequence(phone, message, `${visitor.id}:${visitor.updatedAt || visitor.createdAt || visitor.date || ''}`);
-                } catch (error) {
-                    console.error('WhatsApp send error:', error);
-                    showToast(`${visitor.visitorName || 'Visitor'}: ${error.message}`, error.code === 'INVALID_NUMBER' ? 'warning' : 'error');
-                }
-
+                openDirectWhatsApp(phone, message);
                 waCurrentIndex++;
-                updateWhatsAppUI();
+                if (whatsappSettings.welcomeImageUrl || whatsappSettings.welcomeDocumentUrl) {
+                    showToast('Message open ho gaya. Image/document link bhi message me add kar diya gaya hai.', 'info');
+                }
+            } catch (error) {
+                console.error('WhatsApp send error:', error);
+                showToast(error.message, 'warning');
             }
 
             waIsSending = false;
@@ -2069,17 +2055,32 @@
             return attachments;
         }
 
-        async function sendWhatsAppSequence(phone, message, dedupeKey) {
-            return fetchJson(getWhatsAppApiUrl('/send'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    phone,
-                    message: buildWhatsAppMessage(message),
-                    attachments: buildWhatsAppAttachments(message),
-                    dedupeKey
-                })
-            });
+        function getDirectWhatsAppExtras() {
+            const extras = [];
+
+            if (whatsappSettings.welcomeImageUrl) {
+                extras.push(`Image: ${whatsappSettings.welcomeImageUrl}`);
+            }
+            if (whatsappSettings.welcomeDocumentUrl) {
+                extras.push(`Document: ${whatsappSettings.welcomeDocumentUrl}`);
+            }
+
+            return extras;
+        }
+
+        function openDirectWhatsApp(phone, message) {
+            const finalMessage = [buildWhatsAppMessage(message), ...getDirectWhatsAppExtras()].filter(Boolean).join('\n\n');
+            const chatUrl = `https://wa.me/${phone}?text=${encodeURIComponent(finalMessage)}`;
+            const popup = window.open(chatUrl, '_blank');
+
+            if (!popup) {
+                throw new Error('WhatsApp popup block ho gaya. Browser me popups allow karo.');
+            }
+
+            return {
+                success: true,
+                mode: 'direct-chat'
+            };
         }
 
         function getExportRows(list) {
