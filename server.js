@@ -2,7 +2,6 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 
@@ -12,10 +11,14 @@ const DATA_DIR = path.join(ROOT_DIR, 'data');
 const AUTH_DIR = path.join(DATA_DIR, '.wwebjs_auth');
 const LOG_DIR = path.join(ROOT_DIR, 'logs');
 const LOG_FILE = path.join(LOG_DIR, 'whatsapp-debug.log');
-const STATE_FILE = path.join(DATA_DIR, 'whatsapp-state.json');
 const WELCOME_IMAGE_PATH = path.join(ROOT_DIR, 'public', 'assets', 'welcome.jpg');
-const RECENT_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
-const RETRY_DELAYS_MS = [1500, 4000, 8000];
+const WELCOME_TEXT = `Welcome to Evergreen Industries 🌿
+
+Thank you for visiting us.
+
+We appreciate your time and look forward to working with you.
+
+Team Evergreen Industries`;
 const CHROME_CANDIDATES = [
   process.env.PUPPETEER_EXECUTABLE_PATH,
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -29,20 +32,15 @@ fs.mkdirSync(LOG_DIR, { recursive: true });
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(ROOT_DIR));
 
 let client;
 let currentQr = null;
 let reconnectTimer = null;
 let isInitializingClient = false;
-let activeChatId = null;
 
 const subscribers = new Set();
-const queue = [];
-let queueProcessing = false;
-
-const state = loadState();
 const waStatus = {
   status: 'connecting',
   detail: 'Starting WhatsApp client',
@@ -53,44 +51,8 @@ const waStatus = {
   lastUpdatedAt: new Date().toISOString()
 };
 
-function loadState() {
-  try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-  } catch (error) {
-    return {
-      recentMessages: {}
-    };
-  }
-}
-
-function saveState() {
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
-}
-
-function pruneRecentMessages() {
-  const threshold = Date.now() - RECENT_MESSAGE_TTL_MS;
-  for (const [key, entry] of Object.entries(state.recentMessages || {})) {
-    if (!entry || !entry.timestamp || new Date(entry.timestamp).getTime() < threshold) {
-      delete state.recentMessages[key];
-    }
-  }
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function findBrowserExecutable() {
   return CHROME_CANDIDATES.find((browserPath) => fs.existsSync(browserPath)) || undefined;
-}
-
-function hashValue(value) {
-  return crypto.createHash('sha256').update(String(value || '')).digest('hex').slice(0, 20);
-}
-
-function safeFileName(fileName, fallback = 'attachment') {
-  const cleaned = String(fileName || fallback).replace(/[^\w.\-() ]+/g, '_').trim();
-  return cleaned || fallback;
 }
 
 function setStatus(nextStatus, detail, extra = {}) {
@@ -104,15 +66,7 @@ function setStatus(nextStatus, detail, extra = {}) {
     waStatus.connectedNumber = extra.connectedNumber;
   }
   waStatus.qrAvailable = Boolean(currentQr);
-  waStatus.queueSize = queue.length + (queueProcessing ? 1 : 0);
   broadcastStatus();
-}
-
-function broadcastStatus() {
-  const payload = `data: ${JSON.stringify(getStatusPayload())}\n\n`;
-  for (const subscriber of subscribers) {
-    subscriber.write(payload);
-  }
 }
 
 function getStatusPayload() {
@@ -122,19 +76,26 @@ function getStatusPayload() {
     qrAvailable: Boolean(currentQr),
     lastError: waStatus.lastError,
     connectedNumber: waStatus.connectedNumber,
-    queueSize: waStatus.queueSize,
+    queueSize: 0,
     lastUpdatedAt: waStatus.lastUpdatedAt
   };
 }
 
-function logWhatsAppOperation(entry) {
-  const logEntry = {
+function broadcastStatus() {
+  const payload = `data: ${JSON.stringify(getStatusPayload())}\n\n`;
+  for (const subscriber of subscribers) {
+    subscriber.write(payload);
+  }
+}
+
+function logWhatsApp(entry) {
+  const row = {
     timestamp: new Date().toISOString(),
     ...entry
   };
-  fs.appendFileSync(LOG_FILE, `${JSON.stringify(logEntry)}\n`);
-  const level = logEntry.success === false ? 'error' : 'log';
-  console[level]('[whatsapp]', logEntry);
+  fs.appendFileSync(LOG_FILE, `${JSON.stringify(row)}\n`);
+  const level = row.success === false ? 'warn' : 'log';
+  console[level]('[whatsapp]', row);
 }
 
 function normalizePhone(phone) {
@@ -148,137 +109,24 @@ function normalizePhone(phone) {
   return '';
 }
 
-async function getMediaFromAttachment(attachment) {
-  if (!attachment) {
-    return null;
-  }
-
-  if (attachment.dataUrl) {
-    const match = String(attachment.dataUrl).match(/^data:(.*?);base64,(.*)$/);
-    if (!match) {
-      throw new Error('Invalid data URL attachment');
-    }
-    const mimeType = attachment.mimeType || match[1] || 'application/octet-stream';
-    return new MessageMedia(mimeType, match[2], safeFileName(attachment.fileName));
-  }
-
-  if (attachment.url) {
-    return MessageMedia.fromUrl(attachment.url, {
-      unsafeMime: true,
-      filename: safeFileName(attachment.fileName)
-    });
-  }
-
-  throw new Error('Attachment requires either dataUrl or url');
-}
-
-function getWelcomeImageAttachment() {
-  if (!fs.existsSync(WELCOME_IMAGE_PATH)) {
-    return null;
-  }
-
-  return {
-    type: 'image',
-    fileName: path.basename(WELCOME_IMAGE_PATH),
-    filePath: WELCOME_IMAGE_PATH
-  };
-}
-
-async function getMediaForSend(attachment) {
-  if (attachment?.filePath) {
-    return MessageMedia.fromFilePath(attachment.filePath);
-  }
-
-  return getMediaFromAttachment(attachment);
-}
-
-async function sendImageWithCaptionFallback(chatId, imageAttachment, text, sentIds) {
-  const imageMedia = await getMediaForSend(imageAttachment);
-
-  try {
-    const result = await client.sendMessage(chatId, imageMedia, {
-      caption: text || undefined
-    });
-    sentIds.push(result?.id?._serialized || null);
-    return { captionIncluded: true, sentTextSeparately: false };
-  } catch (error) {
-    logWhatsAppOperation({
-      phone: chatId,
-      messageType: 'image',
+async function sendVisitorWelcome(phoneNumber) {
+  if (!client || waStatus.status !== 'connected') {
+    logWhatsApp({
+      phone: phoneNumber,
       success: false,
-      duplicatePrevented: false,
-      errorStack: error.stack || error.message || String(error),
-      note: 'Caption send failed, retrying with image then text fallback'
+      warning: 'WhatsApp client offline. Skipping welcome message.'
     });
-
-    const imageOnlyResult = await client.sendMessage(chatId, imageMedia);
-    sentIds.push(imageOnlyResult?.id?._serialized || null);
-
-    if (text) {
-      const textResult = await client.sendMessage(chatId, text);
-      sentIds.push(textResult?.id?._serialized || null);
-    }
-
-    return { captionIncluded: false, sentTextSeparately: Boolean(text) };
-  }
-}
-
-function isTransientError(error) {
-  const text = `${error?.name || ''} ${error?.message || ''} ${error?.stack || ''}`.toLowerCase();
-  return [
-    'timeout',
-    'timed out',
-    'protocol error',
-    'socket hang up',
-    'execution context was destroyed',
-    'evaluation failed',
-    'session closed',
-    'target closed',
-    'navigation',
-    'rate',
-    'too many requests',
-    'network',
-    'net::err',
-    'disconnected'
-  ].some((part) => text.includes(part));
-}
-
-async function sendMessageWithRetry(payload) {
-  let attempt = 0;
-  let lastError;
-
-  while (attempt <= RETRY_DELAYS_MS.length) {
-    try {
-      return await performSend(payload);
-    } catch (error) {
-      lastError = error;
-      if (!isTransientError(error) || attempt === RETRY_DELAYS_MS.length) {
-        throw error;
-      }
-      await delay(RETRY_DELAYS_MS[attempt]);
-      attempt += 1;
-    }
+    return { success: false, skipped: true, reason: 'CLIENT_OFFLINE' };
   }
 
-  throw lastError;
-}
-
-async function performSend(payload) {
-  if (!client) {
-    throw new Error('WhatsApp client is not initialized');
-  }
-  if (waStatus.status !== 'connected') {
-    throw new Error('WhatsApp client is not connected');
-  }
-
-  const phone = normalizePhone(payload.phone);
-  if (!phone) {
-    const error = new Error('Invalid phone number');
+  const normalizedPhone = normalizePhone(phoneNumber);
+  if (!normalizedPhone) {
+    const error = new Error('Phone number is invalid');
     error.code = 'INVALID_NUMBER';
     throw error;
   }
 
-  const numberId = await client.getNumberId(phone);
+  const numberId = await client.getNumberId(normalizedPhone);
   if (!numberId || !numberId._serialized) {
     const error = new Error('Phone number is not registered on WhatsApp');
     error.code = 'INVALID_NUMBER';
@@ -286,157 +134,43 @@ async function performSend(payload) {
   }
 
   const chatId = numberId._serialized;
-  activeChatId = chatId;
-
-  const text = String(payload.message || '').trim();
-  const attachments = Array.isArray(payload.attachments) ? payload.attachments : [];
-  const imageAttachment = attachments.find((attachment) => attachment.type === 'image') || getWelcomeImageAttachment();
-  const documentAttachments = attachments.filter((attachment) => attachment.type === 'document');
   const sentIds = [];
-  let imageSendResult = null;
 
-  if (imageAttachment) {
+  if (fs.existsSync(WELCOME_IMAGE_PATH)) {
     try {
-      imageSendResult = await sendImageWithCaptionFallback(chatId, imageAttachment, text, sentIds);
+      const media = MessageMedia.fromFilePath(WELCOME_IMAGE_PATH);
+      const imageResult = await client.sendMessage(chatId, media);
+      sentIds.push(imageResult?.id?._serialized || null);
     } catch (error) {
-      logWhatsAppOperation({
-        phone,
-        messageType: 'image',
+      logWhatsApp({
+        phone: normalizedPhone,
         success: false,
-        duplicatePrevented: false,
-        errorStack: error.stack || error.message || String(error),
-        note: imageAttachment.filePath ? 'Configured welcome image failed, continuing with text message' : 'Requested image failed, continuing with text message'
-      });
-
-      if (text) {
-        const textResult = await client.sendMessage(chatId, text);
-        sentIds.push(textResult?.id?._serialized || null);
-      }
-    }
-  } else if (text) {
-    const result = await client.sendMessage(chatId, text);
-    sentIds.push(result?.id?._serialized || null);
-  }
-
-  for (const attachment of documentAttachments) {
-    const media = await getMediaFromAttachment(attachment);
-    const result = await client.sendMessage(chatId, media, {
-      sendMediaAsDocument: true,
-      caption: attachment.caption || undefined
-    });
-    sentIds.push(result?.id?._serialized || null);
-  }
-
-  return {
-    chatId,
-    sentIds: sentIds.filter(Boolean),
-    messageType: [
-      imageAttachment ? 'image' : null,
-      text && (!imageAttachment || imageSendResult?.sentTextSeparately) ? 'text' : null,
-      documentAttachments.length ? 'document' : null
-    ].filter(Boolean).join('+') || 'text'
-  };
-}
-
-function buildDedupeKey(payload) {
-  if (payload.dedupeKey) {
-    return String(payload.dedupeKey);
-  }
-  return [
-    normalizePhone(payload.phone),
-    hashValue(payload.message || ''),
-    hashValue(JSON.stringify(payload.attachments || []))
-  ].join(':');
-}
-
-async function enqueueSend(payload) {
-  return new Promise((resolve, reject) => {
-    queue.push({ payload, resolve, reject });
-    setStatus(waStatus.status, waStatus.detail);
-    processQueue().catch((error) => {
-      console.error('Queue processing error:', error);
-    });
-  });
-}
-
-async function processQueue() {
-  if (queueProcessing) {
-    return;
-  }
-
-  queueProcessing = true;
-  setStatus(waStatus.status, waStatus.detail);
-
-  while (queue.length) {
-    const entry = queue.shift();
-    const payload = entry.payload;
-    const dedupeKey = buildDedupeKey(payload);
-    const recent = state.recentMessages[dedupeKey];
-
-    if (recent && recent.success) {
-      const duplicateResult = {
-        success: true,
-        duplicatePrevented: true,
-        dedupeKey,
-        sentIds: recent.sentIds || []
-      };
-      logWhatsAppOperation({
-        phone: normalizePhone(payload.phone),
-        messageType: payload.messageType || 'text',
-        success: true,
-        duplicatePrevented: true,
-        errorStack: null
-      });
-      entry.resolve(duplicateResult);
-      setStatus(waStatus.status, waStatus.detail);
-      continue;
-    }
-
-    try {
-      const result = await sendMessageWithRetry(payload);
-      state.recentMessages[dedupeKey] = {
-        success: true,
-        sentIds: result.sentIds,
-        timestamp: new Date().toISOString()
-      };
-      pruneRecentMessages();
-      saveState();
-      logWhatsAppOperation({
-        phone: normalizePhone(payload.phone),
-        messageType: result.messageType,
-        success: true,
-        duplicatePrevented: false,
-        errorStack: null
-      });
-      entry.resolve({
-        success: true,
-        duplicatePrevented: false,
-        dedupeKey,
-        ...result
-      });
-    } catch (error) {
-      state.recentMessages[dedupeKey] = {
-        success: false,
-        timestamp: new Date().toISOString(),
-        error: error.message
-      };
-      pruneRecentMessages();
-      saveState();
-      logWhatsAppOperation({
-        phone: normalizePhone(payload.phone),
-        messageType: payload.messageType || 'text',
-        success: false,
-        duplicatePrevented: false,
+        warning: 'Welcome image send failed. Continuing with text only.',
         errorStack: error.stack || error.message || String(error)
       });
-      entry.reject(error);
-    } finally {
-      setStatus(waStatus.status, waStatus.detail);
     }
+  } else {
+    logWhatsApp({
+      phone: normalizedPhone,
+      success: false,
+      warning: 'Welcome image file missing. Sending text only.'
+    });
   }
 
-  queueProcessing = false;
-  setStatus(waStatus.status, waStatus.detail);
+  const textResult = await client.sendMessage(chatId, WELCOME_TEXT);
+  sentIds.push(textResult?.id?._serialized || null);
+
+  logWhatsApp({
+    phone: normalizedPhone,
+    success: true,
+    messageType: 'image+text',
+    sentIds: sentIds.filter(Boolean)
+  });
+
+  return {
+    success: true,
+    sentIds: sentIds.filter(Boolean)
+  };
 }
 
 function scheduleReconnect(reason = 'Disconnected from WhatsApp') {
@@ -512,17 +246,13 @@ async function createWhatsAppClient() {
       setStatus('connecting', 'WhatsApp authenticated, finishing setup');
     });
 
-    client.on('ready', async () => {
+    client.on('ready', () => {
       currentQr = null;
-      try {
-        const info = client.info || {};
-        setStatus('connected', 'WhatsApp connected', {
-          lastError: null,
-          connectedNumber: info.wid?.user || null
-        });
-      } catch (error) {
-        setStatus('connected', 'WhatsApp connected', { lastError: null });
-      }
+      const info = client.info || {};
+      setStatus('connected', 'WhatsApp connected', {
+        lastError: null,
+        connectedNumber: info.wid?.user || null
+      });
     });
 
     client.on('auth_failure', (message) => {
@@ -537,7 +267,6 @@ async function createWhatsAppClient() {
 
     client.on('disconnected', (reason) => {
       currentQr = null;
-      activeChatId = null;
       const normalizedReason = String(reason || '');
       if (normalizedReason.toUpperCase().includes('LOGOUT')) {
         clearAuthData();
@@ -603,44 +332,21 @@ app.post('/api/whatsapp/reconnect', async (req, res) => {
 });
 
 app.post('/api/whatsapp/send', async (req, res) => {
-  const payload = req.body || {};
-  const normalizedPhone = normalizePhone(payload.phone);
-  const attachments = Array.isArray(payload.attachments) ? payload.attachments : [];
-  const hasContent = Boolean(String(payload.message || '').trim()) || attachments.length > 0;
-
-  if (!normalizedPhone) {
-    res.status(400).json({
-      success: false,
-      code: 'INVALID_NUMBER',
-      error: 'Phone number is invalid'
-    });
-    return;
-  }
-
-  if (!hasContent) {
-    res.status(400).json({
-      success: false,
-      code: 'EMPTY_MESSAGE',
-      error: 'Message or attachment is required'
-    });
-    return;
-  }
-
   try {
-    const result = await enqueueSend({
-      ...payload,
-      phone: normalizedPhone,
-      messageType: attachments.length ? `${attachments.map((item) => item.type).join('+')}${payload.message ? '+text' : ''}` : 'text'
-    });
+    const result = await sendVisitorWelcome(req.body?.phone);
     res.json(result);
   } catch (error) {
-    const code = error.code || (isTransientError(error) ? 'TEMPORARY_FAILURE' : 'SEND_FAILED');
+    const code = error.code || 'SEND_FAILED';
     const statusCode = code === 'INVALID_NUMBER' ? 400 : 503;
+    logWhatsApp({
+      phone: req.body?.phone || '',
+      success: false,
+      errorStack: error.stack || error.message || String(error)
+    });
     res.status(statusCode).json({
       success: false,
       code,
-      error: error.message,
-      stack: error.stack
+      error: error.message
     });
   }
 });

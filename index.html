@@ -447,28 +447,6 @@
                                 class="border-2 border-gray-300 rounded-lg p-3">
                             <p class="text-sm text-gray-500 mt-1" id="waWelcomeImageName">No image selected.</p>
                         </div>
-                        <div>
-                            <label class="form-label">Welcome Document / PDF</label>
-                            <input type="file" id="waWelcomeDocument"
-                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                                class="border-2 border-gray-300 rounded-lg p-3">
-                            <p class="text-sm text-gray-500 mt-1" id="waWelcomeDocumentName">No document selected.</p>
-                        </div>
-                        <div>
-                            <label class="form-label">Link 1</label>
-                            <input type="url" id="waLink1" placeholder="https://example.com"
-                                class="border-2 border-gray-300 rounded-lg p-3">
-                        </div>
-                        <div>
-                            <label class="form-label">Link 2</label>
-                            <input type="url" id="waLink2" placeholder="https://example.com"
-                                class="border-2 border-gray-300 rounded-lg p-3">
-                        </div>
-                        <div>
-                            <label class="form-label">Link 3</label>
-                            <input type="url" id="waLink3" placeholder="https://example.com"
-                                class="border-2 border-gray-300 rounded-lg p-3">
-                        </div>
                         <button type="button" onclick="saveWhatsAppSettings()"
                             class="btn-primary bg-blue-600 text-white hover:bg-blue-700 px-4">Save Welcome Media</button>
                     </div>
@@ -684,7 +662,7 @@
         let firestoreSubscriptions = [];
         let firestoreListenersActive = false;
         let firebaseInitialized = false;
-        let whatsappSettings = JSON.parse(localStorage.getItem('whatsappSettings') || '{"welcomeImageData":"","welcomeImageName":"","welcomeImageUrl":"","welcomeDocumentData":"","welcomeDocumentName":"","welcomeDocumentUrl":"","link1":"","link2":"","link3":""}');
+        let whatsappSettings = JSON.parse(localStorage.getItem('whatsappSettings') || '{"welcomeImageData":"","welcomeImageName":"","welcomeImageUrl":""}');
         let firestoreUnavailableMessageShown = false;
         const ADMIN_DELETE_CODE = 'admin2227';
         let holdToTalkActive = false;
@@ -693,6 +671,7 @@
         let speechStartedAt = 0;
         const HOSTED_APP_URL = 'http://127.0.0.1:3001/index.html';
         const WHATSAPP_API_BASE = `${window.location.protocol === 'file:' ? 'http://127.0.0.1:3001' : `${window.location.protocol}//${window.location.hostname}:3001`}/api/whatsapp`;
+        let hostedModeWarningShown = false;
 
         const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzsYK9qtVWO5KNc_W_4zVzdktlL-sB3cUUswvBPFAxkssG10n36pwDteka2PM063GU/exec";
 
@@ -760,8 +739,11 @@
             setupSpeechRecognition();
             initHoldToTalk();
             renderWhatsAppSettings();
-            initWhatsAppStatusMonitor();
-            ensureHostedMode();
+            if (window.location.protocol === 'file:') {
+                ensureHostedMode();
+            } else {
+                initWhatsAppStatusMonitor();
+            }
         });
 
         async function initFirebase() {
@@ -1233,10 +1215,20 @@
                 console.warn('Hosted mode check failed:', error);
                 const footerStatus = document.getElementById('footerStatus');
                 if (footerStatus) {
-                    footerStatus.textContent = 'Run npm start and open http://127.0.0.1:3001/index.html';
+                    footerStatus.textContent = 'WhatsApp backend unavailable. Use start.bat or run npm start, then open localhost.';
                 }
-                showToast('Ye file mode me khuli hai. Backend features ke liye npm start chalao aur http://127.0.0.1:3001/index.html kholo.', 'warning');
+                if (!hostedModeWarningShown) {
+                    hostedModeWarningShown = true;
+                    showToast('Ye app file mode me khuli hai. start.bat use karo ya npm start chala ke localhost URL kholo.', 'warning');
+                }
             }
+        }
+
+        function handleBackendUnavailable() {
+            if (window.location.protocol === 'file:') {
+                window.open(HOSTED_APP_URL, '_blank');
+            }
+            showToast('Backend se connection nahi ban raha. start.bat use karo ya npm start chala ke localhost URL kholo.', 'warning');
         }
 
         function initWhatsAppStatusMonitor() {
@@ -1353,6 +1345,10 @@
                 refreshWhatsAppStatus();
             } catch (error) {
                 console.error('WhatsApp reconnect error:', error);
+                if (error && error.code === 'BACKEND_UNREACHABLE') {
+                    handleBackendUnavailable();
+                    return;
+                }
                 showToast(`Reconnect failed: ${error.message}`, 'error');
             }
         }
@@ -1937,7 +1933,11 @@
                 waCurrentIndex++;
             } catch (error) {
                 console.error('WhatsApp send error:', error);
-                showToast(error.message || 'WhatsApp send failed.', 'warning');
+                if (error && error.code === 'BACKEND_UNREACHABLE') {
+                    handleBackendUnavailable();
+                } else {
+                    showToast(error.message || 'WhatsApp send failed.', 'warning');
+                }
             } finally {
                 waIsSending = false;
                 updateWhatsAppUI();
@@ -1968,25 +1968,9 @@
 
         function renderWhatsAppSettings() {
             const imageName = document.getElementById('waWelcomeImageName');
-            const documentName = document.getElementById('waWelcomeDocumentName');
-            const link1 = document.getElementById('waLink1');
-            const link2 = document.getElementById('waLink2');
-            const link3 = document.getElementById('waLink3');
 
             if (imageName) {
                 imageName.textContent = whatsappSettings.welcomeImageName || 'No image selected.';
-            }
-            if (documentName) {
-                documentName.textContent = whatsappSettings.welcomeDocumentName || 'No document selected.';
-            }
-            if (link1) {
-                link1.value = whatsappSettings.link1 || '';
-            }
-            if (link2) {
-                link2.value = whatsappSettings.link2 || '';
-            }
-            if (link3) {
-                link3.value = whatsappSettings.link3 || '';
             }
         }
 
@@ -2020,12 +2004,8 @@
 
         async function saveWhatsAppSettings() {
             const imageInput = document.getElementById('waWelcomeImage');
-            const documentInput = document.getElementById('waWelcomeDocument');
             const nextSettings = {
-                ...whatsappSettings,
-                link1: document.getElementById('waLink1').value.trim(),
-                link2: document.getElementById('waLink2').value.trim(),
-                link3: document.getElementById('waLink3').value.trim()
+                ...whatsappSettings
             };
 
             try {
@@ -2034,13 +2014,6 @@
                     nextSettings.welcomeImageData = await fileToDataUrl(imageFile);
                     nextSettings.welcomeImageName = imageFile.name;
                     nextSettings.welcomeImageUrl = await uploadWhatsAppAsset(imageFile, 'images') || nextSettings.welcomeImageUrl || '';
-                }
-
-                if (documentInput && documentInput.files && documentInput.files[0]) {
-                    const documentFile = documentInput.files[0];
-                    nextSettings.welcomeDocumentData = await fileToDataUrl(documentFile);
-                    nextSettings.welcomeDocumentName = documentFile.name;
-                    nextSettings.welcomeDocumentUrl = await uploadWhatsAppAsset(documentFile, 'documents') || nextSettings.welcomeDocumentUrl || '';
                 }
             } catch (error) {
                 console.error('WhatsApp settings upload error:', error);
@@ -2058,9 +2031,6 @@
 
             if (imageInput) {
                 imageInput.value = '';
-            }
-            if (documentInput) {
-                documentInput.value = '';
             }
 
             showToast('WhatsApp welcome settings saved.', 'success');
@@ -2082,8 +2052,7 @@
         }
 
         function buildWhatsAppMessage(message) {
-            const links = [whatsappSettings.link1, whatsappSettings.link2, whatsappSettings.link3].filter((link) => link);
-            return [message, ...links].filter((item) => item).join('\n\n');
+            return String(message || '').trim();
         }
 
         function buildWhatsAppAttachments(message) {
@@ -2102,44 +2071,11 @@
             return attachments;
         }
 
-        function getDirectWhatsAppExtras() {
-            const extras = [];
-
-            if (whatsappSettings.welcomeImageUrl) {
-                extras.push(`Image: ${whatsappSettings.welcomeImageUrl}`);
-            }
-
-            return extras;
-        }
-
         function hasConfiguredWhatsAppImage() {
             return Boolean(
                 whatsappSettings.welcomeImageData ||
                 whatsappSettings.welcomeImageUrl
             );
-        }
-
-        function openDirectWhatsApp(phone, message) {
-            const finalMessage = [buildWhatsAppMessage(message), ...getDirectWhatsAppExtras()].filter(Boolean).join('\n\n');
-            const chatUrl = `https://wa.me/${phone}?text=${encodeURIComponent(finalMessage)}`;
-            const popup = window.open(chatUrl, '_blank');
-
-            if (!popup) {
-                throw new Error('WhatsApp popup block ho gaya. Browser me popups allow karo.');
-            }
-
-            return {
-                success: true,
-                mode: 'direct-chat'
-            };
-        }
-
-        function openWhatsAppWebForConnect() {
-            const popup = window.open('https://web.whatsapp.com/', '_blank');
-            if (!popup) {
-                throw new Error('WhatsApp Web popup block ho gaya. Browser me popups allow karo.');
-            }
-            return popup;
         }
 
         function getExportRows(list) {
