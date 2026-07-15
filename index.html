@@ -762,7 +762,8 @@
                 storage = firebase.storage();
                 db.settings({
                     experimentalAutoDetectLongPolling: true,
-                    useFetchStreams: false
+                    useFetchStreams: false,
+                    merge: true
                 });
 
                 try {
@@ -1213,7 +1214,7 @@
                 await fetchJson(`${WHATSAPP_API_BASE}/status`, { timeoutMs: 1500 });
                 window.location.replace(HOSTED_APP_URL);
             } catch (error) {
-                console.warn('Hosted mode check failed:', error);
+                console.warn('Hosted mode check failed:', error.message);
                 const footerStatus = document.getElementById('footerStatus');
                 if (footerStatus) {
                     footerStatus.textContent = 'WhatsApp backend unavailable. Use start.bat or run npm start, then open localhost.';

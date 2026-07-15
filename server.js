@@ -109,7 +109,11 @@ function normalizePhone(phone) {
   return '';
 }
 
-async function sendVisitorWelcome(phoneNumber) {
+async function sendVisitorWelcome(payload) {
+  const phoneNumber = typeof payload === 'object' ? payload?.phone : payload;
+  const customMessage = typeof payload === 'object' ? payload?.message : null;
+  const customAttachments = typeof payload === 'object' ? payload?.attachments : null;
+
   if (!client || waStatus.status !== 'connected') {
     logWhatsApp({
       phone: phoneNumber,
@@ -135,35 +139,59 @@ async function sendVisitorWelcome(phoneNumber) {
 
   const chatId = numberId._serialized;
   const sentIds = [];
+  let sentCustomAttachment = false;
 
-  if (fs.existsSync(WELCOME_IMAGE_PATH)) {
-    try {
-      const media = MessageMedia.fromFilePath(WELCOME_IMAGE_PATH);
-      const imageResult = await client.sendMessage(chatId, media);
-      sentIds.push(imageResult?.id?._serialized || null);
-    } catch (error) {
+  if (customAttachments && customAttachments.length > 0) {
+    for (const att of customAttachments) {
+      if (att.dataUrl) {
+        try {
+          const base64Data = att.dataUrl.split(',')[1];
+          const mimeType = att.dataUrl.split(';')[0].split(':')[1];
+          const media = new MessageMedia(mimeType, base64Data, att.fileName || 'attachment');
+          const result = await client.sendMessage(chatId, media, { caption: att.caption });
+          sentIds.push(result?.id?._serialized || null);
+          sentCustomAttachment = true;
+        } catch (error) {
+          logWhatsApp({ phone: normalizedPhone, success: false, warning: 'Custom attachment send failed.', errorStack: error.stack });
+        }
+      }
+    }
+  }
+
+  if (!sentCustomAttachment) {
+    if (fs.existsSync(WELCOME_IMAGE_PATH)) {
+      try {
+        const media = MessageMedia.fromFilePath(WELCOME_IMAGE_PATH);
+        const imageResult = await client.sendMessage(chatId, media);
+        sentIds.push(imageResult?.id?._serialized || null);
+      } catch (error) {
+        logWhatsApp({
+          phone: normalizedPhone,
+          success: false,
+          warning: 'Welcome image send failed. Continuing with text only.',
+          errorStack: error.stack || error.message || String(error)
+        });
+      }
+    } else {
       logWhatsApp({
         phone: normalizedPhone,
         success: false,
-        warning: 'Welcome image send failed. Continuing with text only.',
-        errorStack: error.stack || error.message || String(error)
+        warning: 'Welcome image file missing. Sending text only.'
       });
     }
-  } else {
-    logWhatsApp({
-      phone: normalizedPhone,
-      success: false,
-      warning: 'Welcome image file missing. Sending text only.'
-    });
   }
 
-  const textResult = await client.sendMessage(chatId, WELCOME_TEXT);
-  sentIds.push(textResult?.id?._serialized || null);
+  const finalMessage = customMessage || WELCOME_TEXT;
+  
+  if (!sentCustomAttachment || (customMessage && !customAttachments.some(a => a.caption === customMessage))) {
+    const textResult = await client.sendMessage(chatId, finalMessage);
+    sentIds.push(textResult?.id?._serialized || null);
+  }
 
   logWhatsApp({
     phone: normalizedPhone,
     success: true,
-    messageType: 'image+text',
+    messageType: sentCustomAttachment ? 'custom-attachment+text' : 'image+text',
     sentIds: sentIds.filter(Boolean)
   });
 
@@ -333,7 +361,7 @@ app.post('/api/whatsapp/reconnect', async (req, res) => {
 
 app.post('/api/whatsapp/send', async (req, res) => {
   try {
-    const result = await sendVisitorWelcome(req.body?.phone);
+    const result = await sendVisitorWelcome(req.body);
     res.json(result);
   } catch (error) {
     const code = error.code || 'SEND_FAILED';
